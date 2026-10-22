@@ -86,11 +86,10 @@ export default function App() {
               </div>
               <div className="mt-4">
                 <span className="text-xs text-ink-muted block font-mono">Node.js + Express</span>
-                <span className={`text-xs font-medium px-2 py-0.5 rounded border inline-block mt-1 ${
-                  health?.status === 'ok'
+                <span className={`text-xs font-medium px-2 py-0.5 rounded border inline-block mt-1 ${health?.status === 'ok'
                     ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
                     : 'text-rose-700 bg-rose-50 border-rose-200'
-                }`}>
+                  }`}>
                   {loading ? 'Checking...' : health?.status === 'ok' ? 'Connected (Port 5000)' : 'Unreachable'}
                 </span>
               </div>
@@ -113,11 +112,10 @@ export default function App() {
               </div>
               <div className="mt-4">
                 <span className="text-xs text-ink-muted block font-mono">MySQL 8.x (vynora_db)</span>
-                <span className={`text-xs font-medium px-2 py-0.5 rounded border inline-block mt-1 ${
-                  health?.database === 'connected'
+                <span className={`text-xs font-medium px-2 py-0.5 rounded border inline-block mt-1 ${health?.database === 'connected'
                     ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
                     : 'text-rose-700 bg-rose-50 border-rose-200'
-                }`}>
+                  }`}>
                   {loading ? 'Checking...' : health?.database === 'connected' ? 'Pool Alive (Port 3306)' : 'Disconnected'}
                 </span>
               </div>

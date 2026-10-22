@@ -40,6 +40,9 @@ app.get('/api/v1/health', async (req, res) => {
   });
 });
 
+// API Routes
+app.use('/api/v1/auth', require('./routes/auth.routes'));
+
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({
