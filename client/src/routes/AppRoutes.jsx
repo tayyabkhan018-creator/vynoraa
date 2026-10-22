@@ -5,13 +5,15 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import BusinessDashboard from '../pages/business/BusinessDashboard';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
 import AdminDashboard from '../pages/admin/AdminDashboard';
+import LandingPage from '../pages/public/LandingPage';
 import AppHealth from '../App';
 
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Root Health and Landing View */}
-      <Route path="/" element={<AppHealth />} />
+      {/* Public Landing Page */}
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/health" element={<AppHealth />} />
 
       {/* Authentication */}
       <Route path="/login" element={<LoginPage />} />
