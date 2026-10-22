@@ -94,7 +94,23 @@ export default function BusinessDashboard() {
           </div>
 
           {/* Quick Action Navigation */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <button
+              onClick={() => navigate('/business/campaigns')}
+              className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 block mb-1">
+                  Campaigns
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">Manage Campaigns</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  View your active collaborations, create campaigns, and track applications.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-indigo-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
+
             <button
               onClick={() => navigate('/business/discover')}
               className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"

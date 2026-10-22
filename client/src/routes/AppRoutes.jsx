@@ -5,29 +5,51 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import BusinessDashboard from '../pages/business/BusinessDashboard';
 import BusinessProfilePage from '../pages/business/BusinessProfilePage';
 import DiscoverInfluencersPage from '../pages/business/DiscoverInfluencersPage';
+import ManageCampaignsPage from '../pages/business/ManageCampaignsPage';
+import CreateCampaignPage from '../pages/business/CreateCampaignPage';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
 import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import LandingPage from '../pages/public/LandingPage';
+import BrowseCampaignsPage from '../pages/public/BrowseCampaignsPage';
+import CampaignDetailPage from '../pages/public/CampaignDetailPage';
 import AppHealth from '../App';
 
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Public Landing & Diagnostic Pages */}
+      {/* Public Landing, Catalog & Diagnostic Pages */}
       <Route path="/" element={<LandingPage />} />
+      <Route path="/campaigns" element={<BrowseCampaignsPage />} />
+      <Route path="/campaigns/:id" element={<CampaignDetailPage />} />
       <Route path="/health" element={<AppHealth />} />
 
       {/* Authentication */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
-      {/* Business Portal & Profile Operations */}
+      {/* Business Portal & Campaign Management */}
       <Route
         path="/business/dashboard"
         element={
           <ProtectedRoute allowedRoles={['business']}>
             <BusinessDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/business/campaigns"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <ManageCampaignsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/business/campaigns/new"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <CreateCampaignPage />
           </ProtectedRoute>
         }
       />
@@ -48,7 +70,7 @@ export default function AppRoutes() {
         }
       />
 
-      {/* Influencer Portal & Profile Operations */}
+      {/* Influencer Portal */}
       <Route
         path="/influencer/dashboard"
         element={
