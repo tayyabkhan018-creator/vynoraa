@@ -42,6 +42,8 @@ app.get('/api/v1/health', async (req, res) => {
 
 // API Routes
 app.use('/api/v1/auth', require('./routes/auth.routes'));
+app.use('/api/v1/uploads', require('./routes/upload.routes'));
+app.use('/api/v1/profiles', require('./routes/profile.routes'));
 
 // 404 Handler
 app.use((req, res) => {

@@ -93,11 +93,39 @@ export default function BusinessDashboard() {
             </div>
           </div>
 
-          <div className="mt-8 p-4 rounded-lg bg-brand-50/50 border border-brand-200/60 text-sm text-brand-900">
-            <p className="font-semibold">Phase 2 Verification Passed:</p>
-            <p className="mt-1 text-xs text-brand-700">
-              Role-based authentication, database persistence, session cookie security, and protected business route guards are working properly.
-            </p>
+          {/* Quick Action Navigation */}
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              onClick={() => navigate('/business/discover')}
+              className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-600 block mb-1">
+                  Directory
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">Discover Micro-Creators</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Search verified creators in Peshawar and Islamabad by niche and city.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-brand-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
+
+            <button
+              onClick={() => navigate('/business/profile')}
+              className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1">
+                  Settings
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">Edit Business Profile</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Update brand logo, contact details, description, and website.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-emerald-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
           </div>
         </div>
       </main>

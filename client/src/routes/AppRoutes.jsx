@@ -3,7 +3,10 @@ import ProtectedRoute from './ProtectedRoute';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import BusinessDashboard from '../pages/business/BusinessDashboard';
+import BusinessProfilePage from '../pages/business/BusinessProfilePage';
+import DiscoverInfluencersPage from '../pages/business/DiscoverInfluencersPage';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
+import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import LandingPage from '../pages/public/LandingPage';
 import AppHealth from '../App';
@@ -11,7 +14,7 @@ import AppHealth from '../App';
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Public Landing Page */}
+      {/* Public Landing & Diagnostic Pages */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/health" element={<AppHealth />} />
 
@@ -19,7 +22,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
-      {/* Role-Specific Protected Dashboards */}
+      {/* Business Portal & Profile Operations */}
       <Route
         path="/business/dashboard"
         element={
@@ -28,7 +31,24 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/business/profile"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <BusinessProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/business/discover"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <DiscoverInfluencersPage />
+          </ProtectedRoute>
+        }
+      />
 
+      {/* Influencer Portal & Profile Operations */}
       <Route
         path="/influencer/dashboard"
         element={
@@ -37,7 +57,16 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/influencer/profile"
+        element={
+          <ProtectedRoute allowedRoles={['influencer']}>
+            <InfluencerProfilePage />
+          </ProtectedRoute>
+        }
+      />
 
+      {/* Superadmin Command Center */}
       <Route
         path="/admin/dashboard"
         element={
@@ -47,7 +76,7 @@ export default function AppRoutes() {
         }
       />
 
-      {/* Unauthorized fallback */}
+      {/* Unauthorized Access Denied Fallback */}
       <Route
         path="/unauthorized"
         element={

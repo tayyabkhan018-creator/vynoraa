@@ -98,11 +98,23 @@ export default function InfluencerDashboard() {
             </div>
           </div>
 
-          <div className="mt-8 p-4 rounded-lg bg-brand-50/50 border border-brand-200/60 text-sm text-brand-900">
-            <p className="font-semibold">Phase 2 Verification Passed:</p>
-            <p className="mt-1 text-xs text-brand-700">
-              Creator role-based access, profile relationship loading, and secured session cookie validation are working properly.
-            </p>
+          {/* Quick Action Navigation */}
+          <div className="mt-8">
+            <button
+              onClick={() => navigate('/influencer/profile')}
+              className="w-full p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-600 block mb-1">
+                  Creator Settings
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">Edit Profile & Connected Social Channels</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Update avatar photo, bio, minimum rates, and link your Instagram, TikTok, or YouTube handles.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-rose-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
           </div>
         </div>
       </main>
