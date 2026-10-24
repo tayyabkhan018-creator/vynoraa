@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const { getPool, initDbConnection } = require('../config/db');
 
 async function seedDatabase() {
-  console.log('[Seed] Starting database demo seeding...');
+  console.log('[Seed] Starting complete VYNORA database demo seeding...');
   await initDbConnection();
   const pool = getPool();
   const connection = await pool.getConnection();
@@ -53,11 +53,21 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE company_name=VALUES(company_name), city=VALUES(city);
     `, [bizUserId]);
 
-    // Retrieve business profile ID
     const [[bizProfile]] = await connection.query('SELECT id FROM business_profiles WHERE user_id = ?', [bizUserId]);
 
-    // 5. Seed Influencer User & Profile
-    console.log('[Seed] Seeding influencer account (influencer@vynora.pk)...');
+    // 5. Seed Business Active Subscription (Growth Plan)
+    console.log('[Seed] Seeding active Growth subscription for business...');
+    const [[growthPlan]] = await connection.query('SELECT id FROM subscription_plans WHERE name = "Growth"');
+    if (growthPlan) {
+      await connection.query(`
+        INSERT INTO business_subscriptions (business_id, plan_id, status, starts_at, expires_at)
+        VALUES (?, ?, 'active', NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY))
+        ON DUPLICATE KEY UPDATE status=VALUES(status);
+      `, [bizProfile.id, growthPlan.id]);
+    }
+
+    // 6. Seed Influencer 1: Fatima Khan (Peshawar)
+    console.log('[Seed] Seeding 1st influencer (influencer@vynora.pk)...');
     const [infResult] = await connection.query(`
       INSERT INTO users (email, password_hash, role, status)
       VALUES ('influencer@vynora.pk', ?, 'influencer', 'active')
@@ -71,10 +81,8 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), niche=VALUES(niche);
     `, [infUserId]);
 
-    // Retrieve influencer profile ID
     const [[infProfile]] = await connection.query('SELECT id FROM influencer_profiles WHERE user_id = ?', [infUserId]);
 
-    // 6. Seed Influencer Social Links
     await connection.query(`
       INSERT INTO social_accounts (influencer_id, platform, profile_url, follower_count)
       VALUES 
@@ -83,7 +91,7 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
     `, [infProfile.id, infProfile.id]);
 
-    // 6b. Seed 2nd Creator: Ahmed Gul (Islamabad)
+    // 7. Seed Influencer 2: Ahmed Gul (Islamabad)
     console.log('[Seed] Seeding 2nd influencer (ahmed@vynora.pk)...');
     const [ahmedResult] = await connection.query(`
       INSERT INTO users (email, password_hash, role, status)
@@ -107,7 +115,7 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
     `, [ahmedProfile.id, ahmedProfile.id]);
 
-    // 6c. Seed 3rd Creator: Zainab Malik (Lahore)
+    // 8. Seed Influencer 3: Zainab Malik (Lahore)
     console.log('[Seed] Seeding 3rd influencer (zainab@vynora.pk)...');
     const [zainabResult] = await connection.query(`
       INSERT INTO users (email, password_hash, role, status)
@@ -131,56 +139,108 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
     `, [zainabProfile.id, zainabProfile.id]);
 
-    // 7. Seed Sample Campaign for Demo
-    console.log('[Seed] Seeding sample campaign for Peshawar Heritage Silk...');
+    // 9. Seed Campaigns
+    console.log('[Seed] Seeding realistic demo campaigns...');
+
+    // Campaign 1: Winter Silk Collection (In Progress)
     await connection.query(`
-      INSERT INTO campaigns (business_id, title, description, target_platform, category, budget_per_influencer, required_influencers, deliverable_summary, deadline, status)
+      INSERT INTO campaigns (business_id, title, description, target_platform, category, budget_per_influencer, required_influencers, accepted_influencers, deliverable_summary, deadline, status)
       VALUES (
         ?,
         'Peshawari Winter Silk Collection Showcase',
-        'Looking for 2 engaging micro-influencers based in Peshawar/Islamabad to showcase our Winter Silk Shawls and Handwoven Kurtas. Authentic video format focusing on craftsmanship and styling.',
+        'Looking for engaging micro-influencers based in Peshawar/Islamabad to showcase our Winter Silk Shawls and Handwoven Kurtas. Authentic video format focusing on craftsmanship and styling.',
         'instagram',
         'Fashion & Apparel',
         18000.00,
         2,
+        2,
         '1x High-Quality Reel (60s) + 2x Story Shares with Product Tag',
         DATE_ADD(CURDATE(), INTERVAL 14 DAY),
+        'in_progress'
+      )
+      ON DUPLICATE KEY UPDATE title=VALUES(title);
+    `, [bizProfile.id]);
+
+    const [[camp1]] = await connection.query(
+      "SELECT id FROM campaigns WHERE business_id = ? AND title LIKE '%Winter Silk%' LIMIT 1",
+      [bizProfile.id]
+    );
+
+    // Campaign 2: Leather Sandals Promo (Published & Open for Pitches)
+    await connection.query(`
+      INSERT INTO campaigns (business_id, title, description, target_platform, category, budget_per_influencer, required_influencers, accepted_influencers, deliverable_summary, deadline, status)
+      VALUES (
+        ?,
+        'Khyber Artisan Handcrafted Leather Chappal Promo',
+        'Seeking creators to review and unbox authentic handmade Norozi and Kaptaan chappals crafted in Namak Mandi, Peshawar.',
+        'tiktok',
+        'Footwear & Leather',
+        15000.00,
+        3,
+        0,
+        '1x TikTok Unboxing Video (45s) + 1x Styling Carousel',
+        DATE_ADD(CURDATE(), INTERVAL 25 DAY),
         'published'
       )
       ON DUPLICATE KEY UPDATE title=VALUES(title);
     `, [bizProfile.id]);
 
-    const [[campaignRow]] = await connection.query(
-      "SELECT id FROM campaigns WHERE business_id = ? AND title LIKE '%Winter Silk%' LIMIT 1",
+    const [[camp2]] = await connection.query(
+      "SELECT id FROM campaigns WHERE business_id = ? AND title LIKE '%Handcrafted Leather%' LIMIT 1",
       [bizProfile.id]
     );
 
-    if (campaignRow) {
-      // Seed Application 1 (Fatima) -> Accepted -> Collaboration (submitted status with deliverable)
+    // Campaign 3: Traditional Festive Khussa (Completed & Settled)
+    await connection.query(`
+      INSERT INTO campaigns (business_id, title, description, target_platform, category, budget_per_influencer, required_influencers, accepted_influencers, deliverable_summary, deadline, status)
+      VALUES (
+        ?,
+        'Traditional Peshawari Festive Collection 2026',
+        'Concluded campaign celebrating traditional Eid footwear and shawls across KPK and Punjab.',
+        'instagram',
+        'Fashion & Apparel',
+        22000.00,
+        1,
+        1,
+        '1x Cinematic Reel + 3x Instagram Stories',
+        DATE_SUB(CURDATE(), INTERVAL 5 DAY),
+        'completed'
+      )
+      ON DUPLICATE KEY UPDATE title=VALUES(title);
+    `, [bizProfile.id]);
+
+    const [[camp3]] = await connection.query(
+      "SELECT id FROM campaigns WHERE business_id = ? AND title LIKE '%Festive Collection%' LIMIT 1",
+      [bizProfile.id]
+    );
+
+    // 10. Seed Applications & Collaborations for Campaign 1 (Winter Silk)
+    if (camp1) {
+      // Fatima -> Accepted -> Collaboration (submitted status)
       await connection.query(`
         INSERT INTO campaign_applications (campaign_id, influencer_id, pitch_message, proposed_rate, status)
-        VALUES (?, ?, 'I would love to style the Winter Silk Shawls with traditional outfits in the historic Qissa Khwani bazaar!', 18000.00, 'accepted')
+        VALUES (?, ?, 'I would love to style the Winter Silk Shawls with traditional outfits in historic Qissa Khwani!', 18000.00, 'accepted')
         ON DUPLICATE KEY UPDATE status=VALUES(status);
-      `, [campaignRow.id, infProfile.id]);
+      `, [camp1.id, infProfile.id]);
 
-      const [[fatimaApp]] = await connection.query(
+      const [[fatimaApp1]] = await connection.query(
         'SELECT id FROM campaign_applications WHERE campaign_id = ? AND influencer_id = ?',
-        [campaignRow.id, infProfile.id]
+        [camp1.id, infProfile.id]
       );
 
-      if (fatimaApp) {
+      if (fatimaApp1) {
         await connection.query(`
           INSERT INTO collaborations (application_id, campaign_id, influencer_id, business_id, agreed_rate, status, due_date)
           VALUES (?, ?, ?, ?, 18000.00, 'submitted', DATE_ADD(CURDATE(), INTERVAL 10 DAY))
           ON DUPLICATE KEY UPDATE status=VALUES(status);
-        `, [fatimaApp.id, campaignRow.id, infProfile.id, bizProfile.id]);
+        `, [fatimaApp1.id, camp1.id, infProfile.id, bizProfile.id]);
 
-        const [[collabRow]] = await connection.query(
+        const [[collab1]] = await connection.query(
           'SELECT id FROM collaborations WHERE application_id = ?',
-          [fatimaApp.id]
+          [fatimaApp1.id]
         );
 
-        if (collabRow) {
+        if (collab1) {
           await connection.query(`
             INSERT INTO deliverables (collaboration_id, submission_url, proof_image_url, notes, submitted_at)
             VALUES (
@@ -191,9 +251,9 @@ async function seedDatabase() {
               NOW()
             )
             ON DUPLICATE KEY UPDATE submission_url=VALUES(submission_url);
-          `, [collabRow.id]);
+          `, [collab1.id]);
 
-          // Seed direct messages in this collaboration thread
+          // Seed Direct Messages
           await connection.query(`
             INSERT INTO messages (collaboration_id, sender_id, message_text, is_read, created_at)
             VALUES
@@ -201,42 +261,117 @@ async function seedDatabase() {
               (?, ?, 'Assalam-o-Alaikum Fatima! Delighted they reached safely. Feel free to style them with traditional jewelry as discussed!', TRUE, DATE_SUB(NOW(), INTERVAL 1 DAY)),
               (?, ?, 'Reel has been filmed and published! Link submitted in deliverables. Hope you love the aesthetic!', FALSE, DATE_SUB(NOW(), INTERVAL 4 HOUR));
           `, [
-            collabRow.id, infUserId,
-            collabRow.id, bizUserId,
-            collabRow.id, infUserId
+            collab1.id, infUserId,
+            collab1.id, bizUserId,
+            collab1.id, infUserId
           ]);
         }
       }
 
-      // Seed Application 2 (Ahmed) -> Accepted -> Collaboration (in_progress)
+      // Ahmed -> Accepted -> Collaboration (in_progress)
       await connection.query(`
         INSERT INTO campaign_applications (campaign_id, influencer_id, pitch_message, proposed_rate, status)
-        VALUES (?, ?, 'Can produce 4K cinematic b-roll showcasing the weave and textures under natural lighting.', 18000.00, 'accepted')
+        VALUES (?, ?, 'Can produce 4K cinematic b-roll showcasing the weave and textures under natural lighting in Islamabad.', 18000.00, 'accepted')
         ON DUPLICATE KEY UPDATE status=VALUES(status);
-      `, [campaignRow.id, ahmedProfile.id]);
+      `, [camp1.id, ahmedProfile.id]);
 
-      const [[ahmedApp]] = await connection.query(
+      const [[ahmedApp1]] = await connection.query(
         'SELECT id FROM campaign_applications WHERE campaign_id = ? AND influencer_id = ?',
-        [campaignRow.id, ahmedProfile.id]
+        [camp1.id, ahmedProfile.id]
       );
 
-      if (ahmedApp) {
+      if (ahmedApp1) {
         await connection.query(`
           INSERT INTO collaborations (application_id, campaign_id, influencer_id, business_id, agreed_rate, status, due_date)
           VALUES (?, ?, ?, ?, 18000.00, 'in_progress', DATE_ADD(CURDATE(), INTERVAL 12 DAY))
           ON DUPLICATE KEY UPDATE status=VALUES(status);
-        `, [ahmedApp.id, campaignRow.id, ahmedProfile.id, bizProfile.id]);
+        `, [ahmedApp1.id, camp1.id, ahmedProfile.id, bizProfile.id]);
       }
-
-      // Update campaign accepted count
-      await connection.query(
-        "UPDATE campaigns SET accepted_influencers = 2, status = 'in_progress' WHERE id = ?",
-        [campaignRow.id]
-      );
     }
 
+    // 11. Seed Applications for Campaign 2 (Leather Promo)
+    if (camp2) {
+      // Zainab -> Pending pitch
+      await connection.query(`
+        INSERT INTO campaign_applications (campaign_id, influencer_id, pitch_message, proposed_rate, status)
+        VALUES (?, ?, 'Would love to do an unboxing reel comparing authentic Peshawari craftsmanship with modern footwear trends.', 15000.00, 'pending')
+        ON DUPLICATE KEY UPDATE status=VALUES(status);
+      `, [camp2.id, zainabProfile.id]);
+    }
+
+    // 12. Seed Completed Collaboration for Campaign 3 (Festive Khussa)
+    if (camp3) {
+      await connection.query(`
+        INSERT INTO campaign_applications (campaign_id, influencer_id, pitch_message, proposed_rate, status)
+        VALUES (?, ?, 'Celebrated Peshawari artisanal heritage for Eid festival.', 22000.00, 'accepted')
+        ON DUPLICATE KEY UPDATE status=VALUES(status);
+      `, [camp3.id, infProfile.id]);
+
+      const [[fatimaApp3]] = await connection.query(
+        'SELECT id FROM campaign_applications WHERE campaign_id = ? AND influencer_id = ?',
+        [camp3.id, infProfile.id]
+      );
+
+      if (fatimaApp3) {
+        await connection.query(`
+          INSERT INTO collaborations (application_id, campaign_id, influencer_id, business_id, agreed_rate, status, due_date, completed_at)
+          VALUES (?, ?, ?, ?, 22000.00, 'completed', DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY))
+          ON DUPLICATE KEY UPDATE status=VALUES(status);
+        `, [fatimaApp3.id, camp3.id, infProfile.id, bizProfile.id]);
+
+        const [[collab3]] = await connection.query(
+          'SELECT id FROM collaborations WHERE application_id = ?',
+          [fatimaApp3.id]
+        );
+
+        if (collab3) {
+          await connection.query(`
+            INSERT INTO deliverables (collaboration_id, submission_url, notes, business_feedback, submitted_at, reviewed_at)
+            VALUES (
+              ?,
+              'https://instagram.com/reel/festive_collection_peshawar',
+              'Completed reel highlighting festive footwear with 28k organic reach!',
+              'Exceptional quality and engagement! Approved with full payment release.',
+              DATE_SUB(NOW(), INTERVAL 4 DAY),
+              DATE_SUB(NOW(), INTERVAL 3 DAY)
+            )
+            ON DUPLICATE KEY UPDATE submission_url=VALUES(submission_url);
+          `, [collab3.id]);
+        }
+      }
+    }
+
+    // 13. Seed Payments Ledger (Simulated JazzCash & EasyPaisa)
+    console.log('[Seed] Seeding simulated payments and escrow transactions...');
+    const [seededCollabs] = await connection.query('SELECT id FROM collaborations ORDER BY id ASC LIMIT 3');
+    const c1Id = seededCollabs[0]?.id || null;
+    const c2Id = seededCollabs[1]?.id || null;
+    const c3Id = seededCollabs[2]?.id || null;
+
+    await connection.query(`
+      INSERT INTO payments (user_id, collaboration_id, amount, type, status, payment_method, reference_id, created_at)
+      VALUES
+        (?, NULL, 4500.00, 'subscription_fee', 'successful', 'JazzCash', 'TXN-JC-261024-10291', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+        (?, ?, 18000.00, 'escrow_hold', 'successful', 'JazzCash', 'TXN-JC-261024-81923', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+        (?, ?, 18000.00, 'escrow_hold', 'successful', 'EasyPaisa', 'TXN-EP-261024-81924', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+        (?, ?, 22000.00, 'escrow_hold', 'successful', 'JazzCash', 'TXN-JC-261024-71239', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+        (?, ?, 22000.00, 'escrow_release', 'successful', 'JazzCash', 'TXN-JC-261024-71240', DATE_SUB(NOW(), INTERVAL 3 DAY))
+      ON DUPLICATE KEY UPDATE status=VALUES(status);
+    `, [bizUserId, bizUserId, c1Id, bizUserId, c2Id, bizUserId, c3Id, infUserId, c3Id]);
+
+    // 14. Seed Admin Audit Logs
+    console.log('[Seed] Seeding admin audit logs...');
+    await connection.query(`
+      INSERT INTO admin_audit_logs (admin_id, action, target_id, details, created_at)
+      VALUES
+        (?, 'SUBSCRIPTION_ACTIVATION', 1, 'Brand Peshawar Heritage Silk activated Growth subscription tier.', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+        (?, 'USER_VERIFICATION', ?, 'Creator Fatima Khan verified upon Khyber identity audit.', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+        (?, 'CAMPAIGN_APPROVED', 1, 'Superadmin reviewed Winter Silk campaign for advertising compliance.', DATE_SUB(NOW(), INTERVAL 8 DAY))
+      ON DUPLICATE KEY UPDATE action=VALUES(action);
+    `, [adminId, adminId, infUserId, adminId]);
+
     await connection.commit();
-    console.log('[Seed] Seeding completed successfully!');
+    console.log('[Seed] All demo data, accounts, campaigns, and payments seeded successfully!');
   } catch (error) {
     await connection.rollback();
     console.error('[Seed] Seeding transaction failed:', error);
