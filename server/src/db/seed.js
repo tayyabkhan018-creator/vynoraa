@@ -83,6 +83,54 @@ async function seedDatabase() {
       ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
     `, [infProfile.id, infProfile.id]);
 
+    // 6b. Seed 2nd Creator: Ahmed Gul (Islamabad)
+    console.log('[Seed] Seeding 2nd influencer (ahmed@vynora.pk)...');
+    const [ahmedResult] = await connection.query(`
+      INSERT INTO users (email, password_hash, role, status)
+      VALUES ('ahmed@vynora.pk', ?, 'influencer', 'active')
+      ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);
+    `, [infPass]);
+    const ahmedUserId = ahmedResult.insertId;
+
+    await connection.query(`
+      INSERT INTO influencer_profiles (user_id, full_name, username, phone, city, niche, bio, min_rate, is_verified)
+      VALUES (?, 'Ahmed Gul', 'ahmedshoots', '+92 333 4455667', 'Islamabad', 'Tech & Lifestyle', 'Cinematic creator & visual storyteller based in Islamabad/Rawalpindi. 4K gear and crisp vertical editing.', 18000.00, TRUE)
+      ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), niche=VALUES(niche);
+    `, [ahmedUserId]);
+
+    const [[ahmedProfile]] = await connection.query('SELECT id FROM influencer_profiles WHERE user_id = ?', [ahmedUserId]);
+    await connection.query(`
+      INSERT INTO social_accounts (influencer_id, platform, profile_url, follower_count)
+      VALUES 
+        (?, 'youtube', 'https://youtube.com/@ahmedshoots', 85000),
+        (?, 'instagram', 'https://instagram.com/ahmedshoots', 32000)
+      ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
+    `, [ahmedProfile.id, ahmedProfile.id]);
+
+    // 6c. Seed 3rd Creator: Zainab Malik (Lahore)
+    console.log('[Seed] Seeding 3rd influencer (zainab@vynora.pk)...');
+    const [zainabResult] = await connection.query(`
+      INSERT INTO users (email, password_hash, role, status)
+      VALUES ('zainab@vynora.pk', ?, 'influencer', 'active')
+      ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);
+    `, [infPass]);
+    const zainabUserId = zainabResult.insertId;
+
+    await connection.query(`
+      INSERT INTO influencer_profiles (user_id, full_name, username, phone, city, niche, bio, min_rate, is_verified)
+      VALUES (?, 'Zainab Malik', 'zainabfooddiaries', '+92 321 8899001', 'Lahore', 'Food & Culinary', 'Food connoisseur exploring culinary traditions from Anarkali to Namak Mandi Peshawar.', 14000.00, TRUE)
+      ON DUPLICATE KEY UPDATE full_name=VALUES(full_name), niche=VALUES(niche);
+    `, [zainabUserId]);
+
+    const [[zainabProfile]] = await connection.query('SELECT id FROM influencer_profiles WHERE user_id = ?', [zainabUserId]);
+    await connection.query(`
+      INSERT INTO social_accounts (influencer_id, platform, profile_url, follower_count)
+      VALUES 
+        (?, 'instagram', 'https://instagram.com/zainabfooddiaries', 54000),
+        (?, 'tiktok', 'https://tiktok.com/@zainabfooddiaries', 91000)
+      ON DUPLICATE KEY UPDATE follower_count=VALUES(follower_count);
+    `, [zainabProfile.id, zainabProfile.id]);
+
     // 7. Seed Sample Campaign for Demo
     console.log('[Seed] Seeding sample campaign for Peshawar Heritage Silk...');
     const [campaignResult] = await connection.query(`

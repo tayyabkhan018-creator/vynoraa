@@ -99,7 +99,7 @@ export default function InfluencerDashboard() {
           </div>
 
           {/* Quick Action Navigation */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <button
               onClick={() => navigate('/campaigns')}
               className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
@@ -108,12 +108,28 @@ export default function InfluencerDashboard() {
                 <span className="text-xs font-bold uppercase tracking-wider text-brand-600 block mb-1">
                   Opportunities
                 </span>
-                <h3 className="text-base font-bold text-ink-primary">Browse Open Campaigns</h3>
+                <h3 className="text-base font-bold text-ink-primary">Browse Campaigns</h3>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  Explore sponsored brand collaborations in Peshawar and submit proposals.
+                  Explore sponsored brand gigs and submit proposals.
                 </p>
               </div>
               <span className="text-sm font-semibold text-brand-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
+
+            <button
+              onClick={() => navigate('/influencer/applications')}
+              className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1">
+                  Applications
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">My Submitted Pitches</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Track proposal status and active collaboration locks.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-emerald-600 ml-4 flex-shrink-0">&rarr;</span>
             </button>
 
             <button
@@ -122,11 +138,11 @@ export default function InfluencerDashboard() {
             >
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-600 block mb-1">
-                  Creator Settings
+                  Settings
                 </span>
-                <h3 className="text-base font-bold text-ink-primary">Edit Profile & Socials</h3>
+                <h3 className="text-base font-bold text-ink-primary">Edit Profile & Channels</h3>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  Update avatar, bio, min rates, and link your Instagram or TikTok handles.
+                  Update avatar, rates, and connected socials.
                 </p>
               </div>
               <span className="text-sm font-semibold text-rose-600 ml-4 flex-shrink-0">&rarr;</span>

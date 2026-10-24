@@ -51,6 +51,22 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-3">
             {user ? (
               <div className="flex items-center gap-3">
+                {user.role === 'influencer' && (
+                  <Link
+                    to="/influencer/applications"
+                    className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                  >
+                    My Applications
+                  </Link>
+                )}
+                {user.role === 'business' && (
+                  <Link
+                    to="/business/campaigns"
+                    className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                  >
+                    My Campaigns
+                  </Link>
+                )}
                 <Link
                   to={getDashboardPath()}
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-lg transition-colors"

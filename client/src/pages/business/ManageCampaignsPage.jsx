@@ -173,10 +173,17 @@ export default function ManageCampaignsPage() {
 
                 {/* Actions */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-shrink-0">
+                  <Link to={`/business/campaigns/${c.id}/applications`}>
+                    <Button variant="primary" size="sm" className="w-full sm:w-auto">
+                      <Users className="w-3.5 h-3.5 mr-1" />
+                      Applicants ({c.total_applicants || 0})
+                    </Button>
+                  </Link>
+
                   <Link to={`/campaigns/${c.id}`}>
                     <Button variant="outline" size="sm" className="w-full sm:w-auto">
                       <Eye className="w-3.5 h-3.5 mr-1" />
-                      View Public Page
+                      Public View
                     </Button>
                   </Link>
 

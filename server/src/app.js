@@ -45,6 +45,7 @@ app.use('/api/v1/auth', require('./routes/auth.routes'));
 app.use('/api/v1/uploads', require('./routes/upload.routes'));
 app.use('/api/v1/profiles', require('./routes/profile.routes'));
 app.use('/api/v1/campaigns', require('./routes/campaign.routes'));
+app.use('/api/v1/applications', require('./routes/application.routes'));
 
 // 404 Handler
 app.use((req, res) => {

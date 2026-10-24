@@ -7,8 +7,8 @@
 | **Phase 2** | Database Migrations & Authentication Engine | Done | Schema created, demo accounts seeded, RBAC cookies active |
 | **Phase 3** | Branding & Core Layouts | **Done** | Anti-slop landing page, Navbar, Footer, Estimator |
 | **Phase 4** | User Profiles & Social Media Management | **Done** | Profiles CRUD, Multer 2MB uploads, Creator discovery |
-| **Phase 5** | Campaign Management Engine | **Current** | Campaign CRUD, public directory, search & filters |
-| **Phase 6** | Application System & Capacity Locking | Pending | Apply to gigs, review proposals, concurrency lock |
+| **Phase 5** | Campaign Management Engine | **Done** | Campaign CRUD, public directory, search & filters |
+| **Phase 6** | Application System & Capacity Locking | **Current** | Apply to gigs, review proposals, concurrency lock |
 | **Phase 7** | Collaboration & Deliverables Workflow | Pending | Milestone progress, proof submission, review loop |
 | **Phase 8** | Direct Messaging & Communication | Pending | 1-on-1 REST messaging between active collaborators |
 | **Phase 9** | Role Dashboards & Dynamic Metrics | Pending | Business, Influencer, and Superadmin dashboards |

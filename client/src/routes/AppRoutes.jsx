@@ -7,8 +7,10 @@ import BusinessProfilePage from '../pages/business/BusinessProfilePage';
 import DiscoverInfluencersPage from '../pages/business/DiscoverInfluencersPage';
 import ManageCampaignsPage from '../pages/business/ManageCampaignsPage';
 import CreateCampaignPage from '../pages/business/CreateCampaignPage';
+import ReviewApplicantsPage from '../pages/business/ReviewApplicantsPage';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
 import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
+import MyApplicationsPage from '../pages/influencer/MyApplicationsPage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import LandingPage from '../pages/public/LandingPage';
 import BrowseCampaignsPage from '../pages/public/BrowseCampaignsPage';
@@ -54,6 +56,14 @@ export default function AppRoutes() {
         }
       />
       <Route
+        path="/business/campaigns/:id/applications"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <ReviewApplicantsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/business/profile"
         element={
           <ProtectedRoute allowedRoles={['business']}>
@@ -76,6 +86,14 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['influencer']}>
             <InfluencerDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/influencer/applications"
+        element={
+          <ProtectedRoute allowedRoles={['influencer']}>
+            <MyApplicationsPage />
           </ProtectedRoute>
         }
       />
