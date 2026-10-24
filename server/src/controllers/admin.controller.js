@@ -28,6 +28,7 @@ exports.getPlatformStats = async (req, res, next) => {
         SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_campaigns,
         SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_campaigns,
         SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft_campaigns,
+        SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_campaigns,
         COALESCE(SUM(budget_per_influencer * required_influencers), 0) AS total_campaign_budget
       FROM campaigns
     `);
@@ -99,6 +100,11 @@ exports.getPlatformStats = async (req, res, next) => {
       LIMIT 5
     `);
 
+    // 8. Total audit logs count
+    const [[auditCounts]] = await pool.query(`
+      SELECT COUNT(*) as total_logs FROM admin_audit_logs
+    `);
+
     return res.status(200).json({
       status: 'success',
       data: {
@@ -115,6 +121,7 @@ exports.getPlatformStats = async (req, res, next) => {
           in_progress: Number(campaignCounts.in_progress_campaigns || 0),
           completed: Number(campaignCounts.completed_campaigns || 0),
           draft: Number(campaignCounts.draft_campaigns || 0),
+          cancelled: Number(campaignCounts.cancelled_campaigns || 0),
           total_budget: Number(campaignCounts.total_campaign_budget || 0),
         },
         collaborations: {
@@ -130,6 +137,9 @@ exports.getPlatformStats = async (req, res, next) => {
         },
         messaging: {
           total_messages: Number(messageCounts.total_messages || 0),
+        },
+        auditLogs: {
+          total_logs: Number(auditCounts.total_logs || 0),
         },
         recentUsers,
         recentCampaigns,
@@ -147,7 +157,7 @@ exports.getPlatformStats = async (req, res, next) => {
 exports.getUsers = async (req, res, next) => {
   try {
     const pool = getPool();
-    const { role, status, q } = req.query;
+    const { role, status, search } = req.query;
 
     let whereClause = "u.role != 'admin'";
     const params = [];
@@ -162,9 +172,9 @@ exports.getUsers = async (req, res, next) => {
       params.push(status);
     }
 
-    if (q && q.trim()) {
+    if (search && search.trim()) {
       whereClause += ' AND (u.email LIKE ? OR bp.company_name LIKE ? OR ip.full_name LIKE ? OR ip.username LIKE ?)';
-      const queryPattern = `%${q.trim()}%`;
+      const queryPattern = `%${search.trim()}%`;
       params.push(queryPattern, queryPattern, queryPattern, queryPattern);
     }
 
@@ -180,6 +190,15 @@ exports.getUsers = async (req, res, next) => {
            WHEN u.role = 'influencer' THEN ip.full_name
            ELSE 'Admin'
          END AS display_name,
+         CASE
+           WHEN u.role = 'business' THEN bp.company_name
+           WHEN u.role = 'influencer' THEN ip.full_name
+           ELSE 'Admin'
+         END AS company_name,
+         CASE
+           WHEN u.role = 'influencer' THEN ip.username
+           ELSE NULL
+         END AS username,
          CASE
            WHEN u.role = 'business' THEN bp.city
            WHEN u.role = 'influencer' THEN ip.city
@@ -205,7 +224,7 @@ exports.getUsers = async (req, res, next) => {
 
     return res.status(200).json({
       status: 'success',
-      data: users,
+      data: { users },
     });
   } catch (err) {
     next(err);
@@ -213,12 +232,13 @@ exports.getUsers = async (req, res, next) => {
 };
 
 /**
- * Toggle user status between active and suspended
+ * Toggle user status between active and suspended with Audit Logging
  * PATCH /api/v1/admin/users/:id/toggle-status
  */
 exports.toggleUserStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { reason } = req.body;
     const pool = getPool();
 
     const [users] = await pool.query('SELECT id, email, role, status FROM users WHERE id = ?', [id]);
@@ -236,20 +256,19 @@ exports.toggleUserStatus = async (req, res, next) => {
 
     await pool.query('UPDATE users SET status = ? WHERE id = ?', [newStatus, id]);
 
-    // Optional audit log insert
+    // Insert record into admin_audit_logs
     try {
+      const action = newStatus === 'suspended' ? 'USER_SUSPENDED' : 'USER_REACTIVATED';
+      const logDetails = `User ${targetUser.email} status changed from ${targetUser.status} to ${newStatus}. Reason: ${
+        reason || 'Superadmin manual status toggle'
+      }`;
+
       await pool.query(
-        `INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, details)
-         VALUES (?, ?, 'user', ?, ?)`,
-        [
-          req.user.id,
-          newStatus === 'suspended' ? 'USER_SUSPENDED' : 'USER_REACTIVATED',
-          id,
-          JSON.stringify({ previousStatus: targetUser.status, newStatus, email: targetUser.email }),
-        ]
+        'INSERT INTO admin_audit_logs (admin_id, action, target_id, details) VALUES (?, ?, ?, ?)',
+        [req.user.id, action, id, logDetails.slice(0, 255)]
       );
     } catch (auditErr) {
-      console.warn('[Audit Log Warning]', auditErr.message);
+      console.warn('[Audit Log Insert Warning]', auditErr.message);
     }
 
     return res.status(200).json({
@@ -259,6 +278,157 @@ exports.toggleUserStatus = async (req, res, next) => {
         userId: targetUser.id,
         newStatus,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Get all campaigns for Superadmin moderation & inspection
+ * GET /api/v1/admin/campaigns
+ */
+exports.getCampaignsForModeration = async (req, res, next) => {
+  try {
+    const pool = getPool();
+    const { status, category, search } = req.query;
+
+    let sql = `
+      SELECT c.*, bp.company_name, bp.city as business_city, bp.category as business_category,
+             u.email as business_email,
+             (SELECT COUNT(*) FROM campaign_applications ca WHERE ca.campaign_id = c.id) as total_applicants,
+             (SELECT COUNT(*) FROM collaborations col WHERE col.campaign_id = c.id) as active_collaborations
+      FROM campaigns c
+      JOIN business_profiles bp ON c.business_id = bp.id
+      JOIN users u ON bp.user_id = u.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (status && status !== 'all') {
+      sql += ' AND c.status = ?';
+      params.push(status);
+    }
+
+    if (category && category !== 'all') {
+      sql += ' AND c.category = ?';
+      params.push(category);
+    }
+
+    if (search && search.trim()) {
+      sql += ' AND (c.title LIKE ? OR c.description LIKE ? OR bp.company_name LIKE ?)';
+      const term = `%${search.trim()}%`;
+      params.push(term, term, term);
+    }
+
+    sql += ' ORDER BY c.created_at DESC LIMIT 100';
+
+    const [campaigns] = await pool.query(sql, params);
+    return res.status(200).json({ status: 'success', data: { campaigns } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Superadmin Campaign Takedown / Status Override with Audit Logging
+ * PATCH /api/v1/admin/campaigns/:id/status
+ */
+exports.updateCampaignStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status, reason } = req.body;
+    const pool = getPool();
+
+    if (!['published', 'cancelled', 'completed', 'draft'].includes(status)) {
+      return res.status(400).json({
+        status: 'error',
+        message: "Invalid status. Allowed values: 'published', 'cancelled', 'completed', 'draft'",
+      });
+    }
+
+    const [campaigns] = await pool.query(
+      'SELECT c.id, c.title, c.status, bp.company_name FROM campaigns c JOIN business_profiles bp ON c.business_id = bp.id WHERE c.id = ?',
+      [id]
+    );
+
+    if (campaigns.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'Campaign not found' });
+    }
+
+    const camp = campaigns[0];
+    const prevStatus = camp.status;
+
+    await pool.query('UPDATE campaigns SET status = ? WHERE id = ?', [status, id]);
+
+    // Record into admin_audit_logs
+    const action =
+      status === 'cancelled'
+        ? 'CAMPAIGN_TAKEDOWN'
+        : status === 'published'
+        ? 'CAMPAIGN_RESTORED'
+        : 'CAMPAIGN_STATUS_OVERRIDE';
+
+    const logDetails = `Campaign "${camp.title}" (${camp.company_name}) status changed from ${prevStatus} to ${status}. Reason: ${
+      reason || 'Superadmin moderation action'
+    }`;
+
+    await pool.query(
+      'INSERT INTO admin_audit_logs (admin_id, action, target_id, details) VALUES (?, ?, ?, ?)',
+      [req.user.id, action, id, logDetails.slice(0, 255)]
+    );
+
+    return res.status(200).json({
+      status: 'success',
+      message: `Campaign status changed from ${prevStatus} to ${status}`,
+      data: {
+        campaignId: id,
+        previousStatus: prevStatus,
+        newStatus: status,
+        action,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Get Platform Audit Logs for Compliance & Governance
+ * GET /api/v1/admin/audit-logs
+ */
+exports.getAuditLogs = async (req, res, next) => {
+  try {
+    const pool = getPool();
+    const { action, search } = req.query;
+
+    let sql = `
+      SELECT aal.id, aal.admin_id, aal.action, aal.target_id, aal.details, aal.created_at,
+             u.email as admin_email
+      FROM admin_audit_logs aal
+      JOIN users u ON aal.admin_id = u.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (action && action !== 'all') {
+      sql += ' AND aal.action = ?';
+      params.push(action);
+    }
+
+    if (search && search.trim()) {
+      sql += ' AND (aal.details LIKE ? OR aal.action LIKE ? OR u.email LIKE ?)';
+      const term = `%${search.trim()}%`;
+      params.push(term, term, term);
+    }
+
+    sql += ' ORDER BY aal.created_at DESC LIMIT 100';
+
+    const [logs] = await pool.query(sql, params);
+
+    return res.status(200).json({
+      status: 'success',
+      data: { logs },
     });
   } catch (err) {
     next(err);
