@@ -83,6 +83,12 @@ export default function Navbar() {
                     >
                       Collaborations
                     </Link>
+                    <Link
+                      to="/influencer/earnings"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      Wallet & Payouts
+                    </Link>
                   </>
                 )}
                 {user.role === 'business' && (
@@ -98,6 +104,12 @@ export default function Navbar() {
                       className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
                     >
                       Collaborations
+                    </Link>
+                    <Link
+                      to="/business/billing"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      Plans & Escrow
                     </Link>
                   </>
                 )}

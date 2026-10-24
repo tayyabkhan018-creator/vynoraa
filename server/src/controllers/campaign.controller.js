@@ -115,7 +115,36 @@ async function createCampaign(req, res) {
       return res.status(404).json({ status: 'error', message: 'Business profile not found.' });
     }
 
-    // 2. Insert campaign
+    // 2. Check subscription active campaigns quota
+    const [subs] = await pool.query(
+      `SELECT sp.name, sp.max_active_campaigns
+       FROM business_subscriptions bs
+       JOIN subscription_plans sp ON bs.plan_id = sp.id
+       WHERE bs.business_id = ? AND bs.status = 'active'
+       ORDER BY bs.id DESC LIMIT 1`,
+      [biz.id]
+    );
+
+    const maxAllowed = subs.length > 0 ? subs[0].max_active_campaigns : 2;
+    const planName = subs.length > 0 ? subs[0].name : 'Starter';
+
+    const [activeRows] = await pool.query(
+      `SELECT COUNT(*) AS active_count
+       FROM campaigns
+       WHERE business_id = ? AND status IN ('published', 'in_progress')`,
+      [biz.id]
+    );
+
+    const currentActive = activeRows[0]?.active_count || 0;
+    if (currentActive >= maxAllowed) {
+      return res.status(403).json({
+        status: 'error',
+        message: `Plan limit reached: You currently have ${currentActive} active campaigns on your ${planName} plan (maximum allowed: ${maxAllowed}). Upgrade to Growth or Scale to launch more campaigns.`,
+        code: 'QUOTA_EXCEEDED',
+      });
+    }
+
+    // 3. Insert campaign
     const [result] = await pool.query(
       `INSERT INTO campaigns 
        (business_id, title, description, target_platform, category, budget_per_influencer, required_influencers, deliverable_summary, deadline, image_url, status)

@@ -12,6 +12,6 @@
 | **Phase 7** | Collaboration & Deliverables Workflow | **Done** | Milestone progress, proof submission, review loop |
 | **Phase 8** | Direct Messaging & Communication | **Done** | 1-on-1 REST messaging between active collaborators |
 | **Phase 9** | Role Dashboards & Dynamic Metrics | **Done** | Business, Influencer, and Superadmin dashboards |
-| **Phase 10** | Subscriptions & Simulated Escrow Flow | **Current** | Mock JazzCash/EasyPaisa checkout & escrow ledger |
-| **Phase 11** | Superadmin Control & Audit System | Pending | User suspensions, campaign takedowns, audit logs |
+| **Phase 10** | Subscriptions & Simulated Escrow Flow | **Done** | Mock JazzCash/EasyPaisa checkout & escrow ledger |
+| **Phase 11** | Superadmin Control & Audit System | **Current** | User suspensions, campaign takedowns, audit logs |
 | **Phase 12** | E2E Testing, Demo Data & FYP Defense | Pending | Final walk-throughs, seed accounts, responsive tests |

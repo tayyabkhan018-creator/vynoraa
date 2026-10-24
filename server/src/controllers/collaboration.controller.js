@@ -483,6 +483,34 @@ exports.reviewDeliverable = async (req, res, next) => {
         campaignStatus = 'completed';
       }
 
+      // Record simulated escrow release payout to creator
+      const [collabMeta] = await connection.query(
+        `SELECT col.agreed_rate, ip.user_id as creator_user_id
+         FROM collaborations col
+         JOIN influencer_profiles ip ON col.influencer_id = ip.id
+         WHERE col.id = ?`,
+        [id]
+      );
+
+      if (collabMeta.length > 0) {
+        const creatorUserId = collabMeta[0].creator_user_id;
+        const agreedRate = collabMeta[0].agreed_rate;
+        const refId = `TXN-ESC-REL-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        await connection.query(
+          `INSERT INTO payments (
+             user_id,
+             collaboration_id,
+             amount,
+             type,
+             status,
+             payment_method,
+             reference_id
+           ) VALUES (?, ?, ?, 'escrow_release', 'successful', 'Mock JazzCash', ?)`,
+          [creatorUserId, id, agreedRate, refId]
+        );
+      }
+
       await connection.commit();
       connection.release();
 

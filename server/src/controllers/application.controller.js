@@ -475,6 +475,23 @@ exports.acceptApplication = async (req, res, next) => {
       ]
     );
 
+    const collabId = collabResult.insertId;
+    const refId = `TXN-ESC-HOLD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    // Automatically record simulated escrow hold for collaboration contract
+    await connection.query(
+      `INSERT INTO payments (
+         user_id,
+         collaboration_id,
+         amount,
+         type,
+         status,
+         payment_method,
+         reference_id
+       ) VALUES (?, ?, ?, 'escrow_hold', 'successful', 'Mock JazzCash', ?)`,
+      [req.user.id, collabId, app.proposed_rate, refId]
+    );
+
     // 7. Commit transaction
     await connection.commit();
     connection.release();

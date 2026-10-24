@@ -9,10 +9,12 @@ import ManageCampaignsPage from '../pages/business/ManageCampaignsPage';
 import CreateCampaignPage from '../pages/business/CreateCampaignPage';
 import ReviewApplicantsPage from '../pages/business/ReviewApplicantsPage';
 import BusinessCollaborationsPage from '../pages/business/BusinessCollaborationsPage';
+import SubscriptionBillingPage from '../pages/business/SubscriptionBillingPage';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
 import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
 import MyApplicationsPage from '../pages/influencer/MyApplicationsPage';
 import InfluencerCollaborationsPage from '../pages/influencer/InfluencerCollaborationsPage';
+import InfluencerEarningsPage from '../pages/influencer/InfluencerEarningsPage';
 import CollaborationDetailPage from '../pages/collaborations/CollaborationDetailPage';
 import MessagesPage from '../pages/messages/MessagesPage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
@@ -91,6 +93,14 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/business/billing"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <SubscriptionBillingPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Influencer Portal */}
       <Route
@@ -114,6 +124,14 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['influencer']}>
             <InfluencerCollaborationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/influencer/earnings"
+        element={
+          <ProtectedRoute allowedRoles={['influencer']}>
+            <InfluencerEarningsPage />
           </ProtectedRoute>
         }
       />

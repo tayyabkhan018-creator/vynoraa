@@ -89,6 +89,12 @@ export default function InfluencerDashboard() {
               My Gigs
             </Link>
             <Link
+              to="/influencer/earnings"
+              className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors hidden md:inline"
+            >
+              Wallet & Payouts
+            </Link>
+            <Link
               to="/messages"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink-primary bg-surface-subtle hover:bg-surface-border/50 border border-surface-border rounded-lg transition-colors"
             >
@@ -166,6 +172,13 @@ export default function InfluencerDashboard() {
               >
                 <Zap className="w-3.5 h-3.5 text-brand-600" />
                 My Collaborations
+              </Link>
+              <Link
+                to="/influencer/earnings"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-ink-primary bg-surface-panel hover:bg-surface-subtle border border-surface-border rounded-lg shadow-sm transition-colors"
+              >
+                <Coins className="w-3.5 h-3.5 text-emerald-600" />
+                Wallet & Payouts
               </Link>
               <Link
                 to="/campaigns"
@@ -461,6 +474,22 @@ export default function InfluencerDashboard() {
               </p>
             </div>
             <span className="text-sm font-semibold text-rose-600 ml-4 flex-shrink-0">&rarr;</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/influencer/earnings')}
+            className="p-5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] hover:bg-emerald-500/[0.08] flex items-center justify-between transition-colors text-left"
+          >
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1">
+                Finances
+              </span>
+              <h3 className="text-base font-bold text-ink-primary">Wallet & Payouts</h3>
+              <p className="text-xs text-ink-muted mt-0.5">
+                View lifetime earnings, pending escrow, and JazzCash/EasyPaisa receipts.
+              </p>
+            </div>
+            <span className="text-sm font-semibold text-emerald-600 ml-4 flex-shrink-0">&rarr;</span>
           </button>
         </div>
       </main>
