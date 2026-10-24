@@ -23,6 +23,8 @@ import {
   Video,
   Globe,
   X,
+  Send,
+  CheckCheck,
 } from 'lucide-react';
 import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
@@ -58,9 +60,73 @@ export default function CollaborationDetailPage() {
   // Lightbox modal for proof image
   const [previewImage, setPreviewImage] = useState(null);
 
+  // Active Tab state ('deliverables' | 'messages')
+  const [activeTab, setActiveTab] = useState('deliverables');
+
+  // Inline messaging state
+  const [threadMessages, setThreadMessages] = useState([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+
   useEffect(() => {
     fetchCollaboration();
   }, [id]);
+
+  useEffect(() => {
+    if (activeTab === 'messages') {
+      fetchThreadMessages(true);
+      const timer = setInterval(() => {
+        fetchThreadMessages(false);
+      }, 4000);
+      return () => clearInterval(timer);
+    }
+  }, [activeTab, id]);
+
+  const fetchThreadMessages = async (showLoading = false) => {
+    if (showLoading) setLoadingMessages(true);
+    try {
+      const res = await fetch(`/api/v1/messages/collaboration/${id}`, {
+        credentials: 'include',
+      });
+      const json = await res.json();
+      if (res.ok && json.status === 'success') {
+        setThreadMessages(json.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch thread messages:', err);
+    } finally {
+      if (showLoading) setLoadingMessages(false);
+    }
+  };
+
+  const handleSendChat = async (e) => {
+    e?.preventDefault();
+    if (!chatInput.trim() || sendingChat) return;
+
+    const text = chatInput.trim();
+    setChatInput('');
+    setSendingChat(true);
+
+    try {
+      const res = await fetch(`/api/v1/messages/collaboration/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ message_text: text }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === 'success') {
+        setThreadMessages((prev) => [...prev, json.data]);
+      } else {
+        alert(json.message || 'Failed to send message');
+      }
+    } catch (err) {
+      alert('Network error while sending message');
+    } finally {
+      setSendingChat(false);
+    }
+  };
 
   const fetchCollaboration = async () => {
     setLoading(true);
@@ -608,11 +674,75 @@ export default function CollaborationDetailPage() {
                   </div>
                 </div>
               )}
+
+              <div className="mt-4 pt-3 border-t border-surface-border">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('messages')}
+                  className="w-full py-2 px-3 bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Chat with {isBusiness ? collaboration.influencer_name : collaboration.company_name}
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Right Column: Deliverables Console & Review Actions */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Tab Navigation */}
+            <div className="flex items-center justify-between border-b border-surface-border pb-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('deliverables')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                    activeTab === 'deliverables'
+                      ? 'bg-ink-primary text-surface-ground shadow-sm'
+                      : 'bg-surface-panel text-ink-secondary hover:text-ink-primary border border-surface-border'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Deliverables & Review
+                  {collaboration.deliverables?.length > 0 && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                        activeTab === 'deliverables'
+                          ? 'bg-surface-ground text-ink-primary'
+                          : 'bg-surface-border text-ink-muted'
+                      }`}
+                    >
+                      {collaboration.deliverables.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('messages')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                    activeTab === 'messages'
+                      ? 'bg-ink-primary text-surface-ground shadow-sm'
+                      : 'bg-surface-panel text-ink-secondary hover:text-ink-primary border border-surface-border'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Direct Messages
+                </button>
+              </div>
+
+              {activeTab === 'messages' && (
+                <Link
+                  to={`/messages/${collaboration.id}`}
+                  className="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1"
+                >
+                  Full Screen Messenger <ExternalLink className="w-3 h-3" />
+                </Link>
+              )}
+            </div>
+
+            {activeTab === 'deliverables' ? (
+              <div className="space-y-6">
             {/* Status Alert Banners */}
             {collaboration.status === 'revision_requested' && (
               <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl">
@@ -994,8 +1124,114 @@ export default function CollaborationDetailPage() {
               )}
             </div>
           </div>
-        </div>
-      </main>
+        ) : (
+          /* Inline Direct Messages Tab */
+          <div className="bg-surface-panel border border-surface-border rounded-2xl shadow-sm flex flex-col h-[560px] overflow-hidden">
+            {/* Header */}
+            <div className="p-4 border-b border-surface-border flex items-center justify-between bg-surface-ground/30">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-brand-600" />
+                <span className="text-xs font-bold text-ink-primary">
+                  Conversation with {isBusiness ? collaboration.influencer_name : collaboration.company_name}
+                </span>
+              </div>
+              <span className="text-[11px] text-ink-muted">
+                {threadMessages.length} message(s)
+              </span>
+            </div>
+
+            {/* Messages stream */}
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-surface-ground/20">
+              {loadingMessages ? (
+                <div className="flex flex-col items-center justify-center h-full text-xs text-ink-muted">
+                  <div className="w-5 h-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+                  Loading messages...
+                </div>
+              ) : threadMessages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-center p-6 text-ink-muted">
+                  <MessageSquare className="w-8 h-8 mb-2 opacity-30 text-brand-600" />
+                  <p className="text-xs font-bold text-ink-primary">No messages yet</p>
+                  <p className="text-[11px] text-ink-secondary mt-0.5 max-w-xs">
+                    Start the conversation directly with your partner regarding this contract.
+                  </p>
+                </div>
+              ) : (
+                threadMessages.map((msg) => {
+                  const isMe = msg.sender_id === user?.id;
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                    >
+                      <div
+                        className={`max-w-[80%] sm:max-w-md rounded-2xl px-3.5 py-2 text-xs shadow-sm ${
+                          isMe
+                            ? 'bg-brand-600 text-white rounded-br-none'
+                            : 'bg-surface-panel text-ink-primary border border-surface-border rounded-bl-none'
+                        }`}
+                      >
+                        {!isMe && (
+                          <span className="block text-[10px] font-bold text-brand-600 mb-0.5">
+                            {msg.sender_name}
+                          </span>
+                        )}
+                        <p className="whitespace-pre-line leading-relaxed break-words">
+                          {msg.message_text}
+                        </p>
+                      </div>
+                      <div
+                        className={`flex items-center gap-1 mt-1 text-[10px] text-ink-muted px-1 ${
+                          isMe ? 'flex-row-reverse' : ''
+                        }`}
+                      >
+                        <span>
+                          {new Date(msg.created_at).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        {isMe && (
+                          <span>
+                            {msg.is_read ? (
+                              <CheckCheck className="w-3 h-3 text-emerald-500" />
+                            ) : (
+                              <Check className="w-3 h-3 text-ink-muted" />
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Message input */}
+            <form
+              onSubmit={handleSendChat}
+              className="p-3 border-t border-surface-border bg-surface-panel flex items-center gap-2"
+            >
+              <input
+                type="text"
+                placeholder="Type a message... (Press Enter to send)"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                disabled={sendingChat}
+                className="flex-1 bg-surface-ground border border-surface-border rounded-xl px-3 py-2 text-xs text-ink-primary focus:outline-none focus:border-brand-500"
+              />
+              <button
+                type="submit"
+                disabled={!chatInput.trim() || sendingChat}
+                className="p-2 bg-brand-600 text-white rounded-xl hover:bg-brand-700 disabled:opacity-50 transition-colors"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  </main>
 
       {/* APPROVE DELIVERABLE MODAL */}
       {showApproveModal && (

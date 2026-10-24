@@ -10,8 +10,8 @@
 | **Phase 5** | Campaign Management Engine | **Done** | Campaign CRUD, public directory, search & filters |
 | **Phase 6** | Application System & Capacity Locking | **Done** | Apply to gigs, review proposals, concurrency lock |
 | **Phase 7** | Collaboration & Deliverables Workflow | **Done** | Milestone progress, proof submission, review loop |
-| **Phase 8** | Direct Messaging & Communication | **Current** | 1-on-1 REST messaging between active collaborators |
-| **Phase 9** | Role Dashboards & Dynamic Metrics | Pending | Business, Influencer, and Superadmin dashboards |
+| **Phase 8** | Direct Messaging & Communication | **Done** | 1-on-1 REST messaging between active collaborators |
+| **Phase 9** | Role Dashboards & Dynamic Metrics | **Current** | Business, Influencer, and Superadmin dashboards |
 | **Phase 10** | Subscriptions & Simulated Escrow Flow | Pending | Mock JazzCash/EasyPaisa checkout & escrow ledger |
 | **Phase 11** | Superadmin Control & Audit System | Pending | User suspensions, campaign takedowns, audit logs |
 | **Phase 12** | E2E Testing, Demo Data & FYP Defense | Pending | Final walk-throughs, seed accounts, responsive tests |

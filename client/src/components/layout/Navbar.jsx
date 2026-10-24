@@ -1,13 +1,31 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Menu, X, ArrowRight, LogOut, User } from 'lucide-react';
+import { Menu, X, ArrowRight, LogOut, User, MessageSquare } from 'lucide-react';
 import Button from '../common/Button';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    const checkUnread = async () => {
+      try {
+        const res = await fetch('/api/v1/messages/unread-count', { credentials: 'include' });
+        const json = await res.json();
+        if (res.ok && json.status === 'success') {
+          setUnreadCount(json.data?.unread_count || 0);
+        }
+      } catch (err) {}
+    };
+
+    checkUnread();
+    const timer = setInterval(checkUnread, 15000);
+    return () => clearInterval(timer);
+  }, [user]);
 
   const getDashboardPath = () => {
     if (!user) return '/login';
@@ -83,6 +101,18 @@ export default function Navbar() {
                     </Link>
                   </>
                 )}
+                <Link
+                  to="/messages"
+                  className="relative text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors flex items-center gap-1"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Messages
+                  {unreadCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-brand-600 text-white animate-pulse">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
                 <Link
                   to={getDashboardPath()}
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-lg transition-colors"
@@ -169,6 +199,14 @@ export default function Navbar() {
                   className="w-full text-center py-2 text-sm font-semibold text-white bg-brand-600 rounded-lg"
                 >
                   Go to {user.role.toUpperCase()} Dashboard
+                </Link>
+                <Link
+                  to="/messages"
+                  onClick={() => setMobileOpen(false)}
+                  className="w-full text-center py-2 text-sm font-semibold text-ink-primary border border-surface-border rounded-lg flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-4 h-4 text-brand-600" />
+                  Direct Messages {unreadCount > 0 && `(${unreadCount})`}
                 </Link>
                 <button
                   onClick={() => {

@@ -192,6 +192,19 @@ async function seedDatabase() {
             )
             ON DUPLICATE KEY UPDATE submission_url=VALUES(submission_url);
           `, [collabRow.id]);
+
+          // Seed direct messages in this collaboration thread
+          await connection.query(`
+            INSERT INTO messages (collaboration_id, sender_id, message_text, is_read, created_at)
+            VALUES
+              (?, ?, 'Hi team! The winter silk shawls arrived at University Town today. The handwoven patterns are breathtaking!', TRUE, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+              (?, ?, 'Assalam-o-Alaikum Fatima! Delighted they reached safely. Feel free to style them with traditional jewelry as discussed!', TRUE, DATE_SUB(NOW(), INTERVAL 1 DAY)),
+              (?, ?, 'Reel has been filmed and published! Link submitted in deliverables. Hope you love the aesthetic!', FALSE, DATE_SUB(NOW(), INTERVAL 4 HOUR));
+          `, [
+            collabRow.id, infUserId,
+            collabRow.id, bizUserId,
+            collabRow.id, infUserId
+          ]);
         }
       }
 

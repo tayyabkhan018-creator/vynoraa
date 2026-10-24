@@ -14,6 +14,7 @@ import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
 import MyApplicationsPage from '../pages/influencer/MyApplicationsPage';
 import InfluencerCollaborationsPage from '../pages/influencer/InfluencerCollaborationsPage';
 import CollaborationDetailPage from '../pages/collaborations/CollaborationDetailPage';
+import MessagesPage from '../pages/messages/MessagesPage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import LandingPage from '../pages/public/LandingPage';
 import BrowseCampaignsPage from '../pages/public/BrowseCampaignsPage';
@@ -131,6 +132,24 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
             <CollaborationDetailPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* 1-on-1 Direct Messaging Hub */}
+      <Route
+        path="/messages"
+        element={
+          <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
+            <MessagesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/messages/:collaborationId"
+        element={
+          <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
+            <MessagesPage />
           </ProtectedRoute>
         }
       />
