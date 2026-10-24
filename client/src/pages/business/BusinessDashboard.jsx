@@ -94,7 +94,23 @@ export default function BusinessDashboard() {
           </div>
 
           {/* Quick Action Navigation */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button
+              onClick={() => navigate('/business/collaborations')}
+              className="p-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] hover:bg-amber-500/[0.08] flex items-center justify-between transition-colors text-left"
+            >
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-600 block mb-1">
+                  Deliverables
+                </span>
+                <h3 className="text-base font-bold text-ink-primary">Collaborations</h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Review submitted proof-of-work, request revisions, and finalize contracts.
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-amber-600 ml-4 flex-shrink-0">&rarr;</span>
+            </button>
+
             <button
               onClick={() => navigate('/business/campaigns')}
               className="p-5 rounded-xl border border-surface-border bg-surface-subtle hover:bg-surface-subtle/80 flex items-center justify-between transition-colors text-left"
@@ -105,7 +121,7 @@ export default function BusinessDashboard() {
                 </span>
                 <h3 className="text-base font-bold text-ink-primary">Manage Campaigns</h3>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  View your active collaborations, create campaigns, and track applications.
+                  Create new campaigns and review pending applicant pitches.
                 </p>
               </div>
               <span className="text-sm font-semibold text-indigo-600 ml-4 flex-shrink-0">&rarr;</span>
@@ -119,7 +135,7 @@ export default function BusinessDashboard() {
                 <span className="text-xs font-bold uppercase tracking-wider text-brand-600 block mb-1">
                   Directory
                 </span>
-                <h3 className="text-base font-bold text-ink-primary">Discover Micro-Creators</h3>
+                <h3 className="text-base font-bold text-ink-primary">Discover Creators</h3>
                 <p className="text-xs text-ink-muted mt-0.5">
                   Search verified creators in Peshawar and Islamabad by niche and city.
                 </p>
@@ -135,7 +151,7 @@ export default function BusinessDashboard() {
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1">
                   Settings
                 </span>
-                <h3 className="text-base font-bold text-ink-primary">Edit Business Profile</h3>
+                <h3 className="text-base font-bold text-ink-primary">Business Profile</h3>
                 <p className="text-xs text-ink-muted mt-0.5">
                   Update brand logo, contact details, description, and website.
                 </p>

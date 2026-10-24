@@ -295,6 +295,14 @@ export default function MyApplicationsPage() {
                       </div>
 
                       <div className="flex items-center sm:justify-end gap-2 pt-1">
+                        {app.application_status === 'accepted' && app.collaboration_id && (
+                          <Link to={`/collaborations/${app.collaboration_id}`}>
+                            <Button variant="primary" size="sm" className="text-xs bg-brand-600 hover:bg-brand-700">
+                              Open Collaboration ↗
+                            </Button>
+                          </Link>
+                        )}
+
                         <Link to={`/campaigns/${app.campaign_id}`}>
                           <Button variant="neutral" size="sm" className="text-xs">
                             View Campaign

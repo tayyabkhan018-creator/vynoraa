@@ -8,9 +8,12 @@ import DiscoverInfluencersPage from '../pages/business/DiscoverInfluencersPage';
 import ManageCampaignsPage from '../pages/business/ManageCampaignsPage';
 import CreateCampaignPage from '../pages/business/CreateCampaignPage';
 import ReviewApplicantsPage from '../pages/business/ReviewApplicantsPage';
+import BusinessCollaborationsPage from '../pages/business/BusinessCollaborationsPage';
 import InfluencerDashboard from '../pages/influencer/InfluencerDashboard';
 import InfluencerProfilePage from '../pages/influencer/InfluencerProfilePage';
 import MyApplicationsPage from '../pages/influencer/MyApplicationsPage';
+import InfluencerCollaborationsPage from '../pages/influencer/InfluencerCollaborationsPage';
+import CollaborationDetailPage from '../pages/collaborations/CollaborationDetailPage';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import LandingPage from '../pages/public/LandingPage';
 import BrowseCampaignsPage from '../pages/public/BrowseCampaignsPage';
@@ -64,6 +67,14 @@ export default function AppRoutes() {
         }
       />
       <Route
+        path="/business/collaborations"
+        element={
+          <ProtectedRoute allowedRoles={['business']}>
+            <BusinessCollaborationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/business/profile"
         element={
           <ProtectedRoute allowedRoles={['business']}>
@@ -98,10 +109,28 @@ export default function AppRoutes() {
         }
       />
       <Route
+        path="/influencer/collaborations"
+        element={
+          <ProtectedRoute allowedRoles={['influencer']}>
+            <InfluencerCollaborationsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/influencer/profile"
         element={
           <ProtectedRoute allowedRoles={['influencer']}>
             <InfluencerProfilePage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Shared Active Collaboration Detail Workspace */}
+      <Route
+        path="/collaborations/:id"
+        element={
+          <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
+            <CollaborationDetailPage />
           </ProtectedRoute>
         }
       />

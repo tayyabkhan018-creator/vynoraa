@@ -52,20 +52,36 @@ export default function Navbar() {
             {user ? (
               <div className="flex items-center gap-3">
                 {user.role === 'influencer' && (
-                  <Link
-                    to="/influencer/applications"
-                    className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
-                  >
-                    My Applications
-                  </Link>
+                  <>
+                    <Link
+                      to="/influencer/applications"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      My Applications
+                    </Link>
+                    <Link
+                      to="/influencer/collaborations"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      Collaborations
+                    </Link>
+                  </>
                 )}
                 {user.role === 'business' && (
-                  <Link
-                    to="/business/campaigns"
-                    className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
-                  >
-                    My Campaigns
-                  </Link>
+                  <>
+                    <Link
+                      to="/business/campaigns"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      My Campaigns
+                    </Link>
+                    <Link
+                      to="/business/collaborations"
+                      className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+                    >
+                      Collaborations
+                    </Link>
+                  </>
                 )}
                 <Link
                   to={getDashboardPath()}

@@ -495,9 +495,17 @@ export default function ReviewApplicantsPage() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Proposal Accepted
                             </span>
-                            <span className="text-[11px] text-ink-muted block text-center">
-                              Collaboration #{app.collaboration_id} is active.
-                            </span>
+                            {app.collaboration_id ? (
+                              <Link to={`/collaborations/${app.collaboration_id}`} className="block">
+                                <Button size="sm" variant="secondary" className="w-full justify-center text-xs py-1">
+                                  View Deliverable Proof ↗
+                                </Button>
+                              </Link>
+                            ) : (
+                              <span className="text-[11px] text-ink-muted block text-center">
+                                Collaboration initialized.
+                              </span>
+                            )}
                           </div>
                         ) : isRejected ? (
                           <span className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-600 border border-zinc-200">
