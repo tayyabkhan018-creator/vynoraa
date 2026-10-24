@@ -48,6 +48,7 @@ app.use('/api/v1/campaigns', require('./routes/campaign.routes'));
 app.use('/api/v1/applications', require('./routes/application.routes'));
 app.use('/api/v1/collaborations', require('./routes/collaboration.routes'));
 app.use('/api/v1/messages', require('./routes/message.routes'));
+app.use('/api/v1/admin', require('./routes/admin.routes'));
 
 // 404 Handler
 app.use((req, res) => {

@@ -19,6 +19,13 @@ router.get(
 );
 
 router.get(
+  '/influencer/stats',
+  requireAuth,
+  requireRole('influencer'),
+  applicationController.getInfluencerDashboardStats
+);
+
+router.get(
   '/campaign/:campaignId/check',
   requireAuth,
   requireRole('influencer'),

@@ -8,6 +8,7 @@ router.get('/', campaignController.listCampaigns);
 
 // Business specific campaign routes (MUST precede /:id)
 router.get('/business/my-campaigns', requireAuth, requireRole('business'), campaignController.getMyCampaigns);
+router.get('/business/stats', requireAuth, requireRole('business'), campaignController.getBusinessDashboardStats);
 
 // Single campaign detail route
 router.get('/:id', campaignController.getCampaignById);

@@ -265,8 +265,129 @@ async function getMyCampaigns(req, res) {
 
     return res.status(200).json({ status: 'success', data: { campaigns } });
   } catch (error) {
-    console.error('[Campaign Controller] My campaigns error:', error);
     return res.status(500).json({ status: 'error', message: 'Failed to retrieve your campaigns.' });
+  }
+}
+
+// Get aggregated metrics & recent activity for Business Dashboard
+async function getBusinessDashboardStats(req, res) {
+  const pool = getPool();
+  try {
+    const [[biz]] = await pool.query('SELECT id FROM business_profiles WHERE user_id = ?', [req.user.id]);
+    if (!biz) {
+      return res.status(404).json({ status: 'error', message: 'Business profile not found.' });
+    }
+
+    const businessId = biz.id;
+
+    // 1. Campaign & Budget stats
+    const [[campaignStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_campaigns,
+        SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_campaigns,
+        SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_campaigns,
+        SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_campaigns,
+        COALESCE(SUM(budget_per_influencer * accepted_influencers), 0) AS total_committed_budget
+      FROM campaigns
+      WHERE business_id = ?
+    `, [businessId]);
+
+    // 2. Application stats
+    const [[appStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_applications,
+        SUM(CASE WHEN ca.status = 'pending' THEN 1 ELSE 0 END) AS pending_applications,
+        SUM(CASE WHEN ca.status = 'accepted' THEN 1 ELSE 0 END) AS accepted_applications
+      FROM campaign_applications ca
+      JOIN campaigns c ON ca.campaign_id = c.id
+      WHERE c.business_id = ?
+    `, [businessId]);
+
+    // 3. Collaboration stats
+    const [[collabStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_collaborations,
+        SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_collabs,
+        SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) AS needs_review_collabs,
+        SUM(CASE WHEN status = 'revision_requested' THEN 1 ELSE 0 END) AS revision_collabs,
+        SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_collabs
+      FROM collaborations
+      WHERE business_id = ?
+    `, [businessId]);
+
+    // 4. Recent Applicants (latest 4)
+    const [recentApplicants] = await pool.query(`
+      SELECT
+        ca.id,
+        ca.campaign_id,
+        ca.pitch_message,
+        ca.proposed_rate,
+        ca.status,
+        ca.created_at,
+        c.title AS campaign_title,
+        ip.full_name AS influencer_name,
+        ip.username AS influencer_handle,
+        ip.avatar_url AS influencer_avatar_url,
+        ip.city AS influencer_city,
+        ip.is_verified
+      FROM campaign_applications ca
+      JOIN campaigns c ON ca.campaign_id = c.id
+      JOIN influencer_profiles ip ON ca.influencer_id = ip.id
+      WHERE c.business_id = ?
+      ORDER BY ca.created_at DESC
+      LIMIT 4
+    `, [businessId]);
+
+    // 5. Active Collaborations (latest 4)
+    const [activeCollaborations] = await pool.query(`
+      SELECT
+        col.id,
+        col.agreed_rate,
+        col.status,
+        col.due_date,
+        col.created_at,
+        c.title AS campaign_title,
+        c.target_platform,
+        ip.full_name AS influencer_name,
+        ip.username AS influencer_handle,
+        ip.avatar_url AS influencer_avatar_url
+      FROM collaborations col
+      JOIN campaigns c ON col.campaign_id = c.id
+      JOIN influencer_profiles ip ON col.influencer_id = ip.id
+      WHERE col.business_id = ?
+      ORDER BY
+        CASE col.status
+          WHEN 'submitted' THEN 1
+          WHEN 'revision_requested' THEN 2
+          WHEN 'in_progress' THEN 3
+          ELSE 4
+        END,
+        col.created_at DESC
+      LIMIT 4
+    `, [businessId]);
+
+    return res.status(200).json({
+      status: 'success',
+      data: {
+        metrics: {
+          totalCampaigns: Number(campaignStats.total_campaigns || 0),
+          activeCampaigns: Number(campaignStats.published_campaigns || 0) + Number(campaignStats.in_progress_campaigns || 0),
+          completedCampaigns: Number(campaignStats.completed_campaigns || 0),
+          totalApplications: Number(appStats.total_applications || 0),
+          pendingApplications: Number(appStats.pending_applications || 0),
+          totalCollaborations: Number(collabStats.total_collaborations || 0),
+          needsReviewCount: Number(collabStats.needs_review_collabs || 0),
+          activeCollaborationsCount: Number(collabStats.in_progress_collabs || 0) + Number(collabStats.needs_review_collabs || 0) + Number(collabStats.revision_collabs || 0),
+          completedCollaborationsCount: Number(collabStats.completed_collabs || 0),
+          committedBudget: Number(campaignStats.total_committed_budget || 0),
+        },
+        recentApplicants,
+        activeCollaborations,
+      },
+    });
+  } catch (error) {
+    console.error('[Campaign Controller] Business dashboard stats error:', error);
+    return res.status(500).json({ status: 'error', message: 'Failed to retrieve business dashboard statistics.' });
   }
 }
 
@@ -277,4 +398,5 @@ module.exports = {
   updateCampaign,
   updateCampaignStatus,
   getMyCampaigns,
+  getBusinessDashboardStats,
 };

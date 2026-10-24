@@ -623,3 +623,144 @@ exports.withdrawApplication = async (req, res, next) => {
     next(err);
   }
 };
+
+/**
+ * Get aggregated metrics, recent activity & recommended gigs for Influencer Dashboard
+ * GET /api/v1/applications/influencer/stats
+ */
+exports.getInfluencerDashboardStats = async (req, res, next) => {
+  try {
+    const pool = getPool();
+
+    const [profiles] = await pool.query(
+      'SELECT id, niche, city, min_rate FROM influencer_profiles WHERE user_id = ?',
+      [req.user.id]
+    );
+
+    if (profiles.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'Influencer profile not found' });
+    }
+
+    const influencerId = profiles[0].id;
+
+    // 1. Proposal Application Stats
+    const [[appStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_applications,
+        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_applications,
+        SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted_applications,
+        SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_applications
+      FROM campaign_applications
+      WHERE influencer_id = ?
+    `, [influencerId]);
+
+    // 2. Collaboration & Earnings Stats
+    const [[collabStats]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_collaborations,
+        SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_collabs,
+        SUM(CASE WHEN status = 'submitted' THEN 1 ELSE 0 END) AS submitted_collabs,
+        SUM(CASE WHEN status = 'revision_requested' THEN 1 ELSE 0 END) AS revision_collabs,
+        SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_collabs,
+        COALESCE(SUM(CASE WHEN status = 'completed' THEN agreed_rate ELSE 0 END), 0) AS total_earned_pkr,
+        COALESCE(SUM(CASE WHEN status != 'completed' AND status != 'cancelled' THEN agreed_rate ELSE 0 END), 0) AS pipeline_value_pkr
+      FROM collaborations
+      WHERE influencer_id = ?
+    `, [influencerId]);
+
+    // 3. Recent applications (latest 4)
+    const [recentApplications] = await pool.query(`
+      SELECT
+        ca.id,
+        ca.campaign_id,
+        ca.proposed_rate,
+        ca.status,
+        ca.created_at,
+        c.title AS campaign_title,
+        c.category AS campaign_category,
+        c.target_platform,
+        c.budget_per_influencer,
+        bp.company_name,
+        bp.city AS business_city,
+        bp.logo_url AS business_logo_url
+      FROM campaign_applications ca
+      JOIN campaigns c ON ca.campaign_id = c.id
+      JOIN business_profiles bp ON c.business_id = bp.id
+      WHERE ca.influencer_id = ?
+      ORDER BY ca.created_at DESC
+      LIMIT 4
+    `, [influencerId]);
+
+    // 4. Active Collaborations (latest 4)
+    const [activeCollaborations] = await pool.query(`
+      SELECT
+        col.id,
+        col.agreed_rate,
+        col.status,
+        col.due_date,
+        c.title AS campaign_title,
+        c.target_platform,
+        bp.company_name,
+        bp.logo_url AS business_logo_url,
+        (SELECT COUNT(*) FROM deliverables d WHERE d.collaboration_id = col.id) AS deliverables_count
+      FROM collaborations col
+      JOIN campaigns c ON col.campaign_id = c.id
+      JOIN business_profiles bp ON col.business_id = bp.id
+      WHERE col.influencer_id = ?
+      ORDER BY
+        CASE col.status
+          WHEN 'revision_requested' THEN 1
+          WHEN 'in_progress' THEN 2
+          WHEN 'submitted' THEN 3
+          ELSE 4
+        END,
+        col.created_at DESC
+      LIMIT 4
+    `, [influencerId]);
+
+    // 5. Recommended Open Campaigns (published campaigns influencer hasn't applied to yet)
+    const [recommendedCampaigns] = await pool.query(`
+      SELECT
+        c.id,
+        c.title,
+        c.category,
+        c.target_platform,
+        c.budget_per_influencer,
+        c.deadline,
+        (c.required_influencers - c.accepted_influencers) AS spots_left,
+        bp.company_name,
+        bp.city AS business_city,
+        bp.logo_url AS business_logo_url
+      FROM campaigns c
+      JOIN business_profiles bp ON c.business_id = bp.id
+      WHERE c.status = 'published'
+        AND c.id NOT IN (
+          SELECT campaign_id FROM campaign_applications WHERE influencer_id = ?
+        )
+      ORDER BY c.created_at DESC
+      LIMIT 3
+    `, [influencerId]);
+
+    return res.status(200).json({
+      status: 'success',
+      data: {
+        metrics: {
+          totalApplications: Number(appStats.total_applications || 0),
+          pendingApplications: Number(appStats.pending_applications || 0),
+          acceptedApplications: Number(appStats.accepted_applications || 0),
+          activeGigs: Number(collabStats.in_progress_collabs || 0) + Number(collabStats.submitted_collabs || 0) + Number(collabStats.revision_collabs || 0),
+          revisionsNeeded: Number(collabStats.revision_collabs || 0),
+          underReviewCount: Number(collabStats.submitted_collabs || 0),
+          completedGigs: Number(collabStats.completed_collabs || 0),
+          totalEarnedPkr: Number(collabStats.total_earned_pkr || 0),
+          pipelineValuePkr: Number(collabStats.pipeline_value_pkr || 0),
+        },
+        recentApplications,
+        activeCollaborations,
+        recommendedCampaigns,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
