@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Menu, X, ArrowRight, LogOut, User, MessageSquare } from 'lucide-react';
 import Button from '../common/Button';
+import { api } from '../../services/api';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -14,11 +15,8 @@ export default function Navbar() {
     if (!user) return;
     const checkUnread = async () => {
       try {
-        const res = await fetch('/api/v1/messages/unread-count', { credentials: 'include' });
-        const json = await res.json();
-        if (res.ok && json.status === 'success') {
-          setUnreadCount(json.data?.unread_count || 0);
-        }
+        const json = await api.get('/messages/unread-count');
+        setUnreadCount(json.data?.unread_count || 0);
       } catch (err) {}
     };
 
@@ -40,8 +38,11 @@ export default function Navbar() {
     navigate('/login');
   };
 
+  // Signed in people have their own links too, so these three wait for a wide screen
+  const sectionLink = `hover:text-ink-primary transition-colors ${user ? 'hidden xl:inline' : ''}`;
+
   return (
-    <nav className="bg-surface-panel border-b border-surface-border sticky top-0 z-40">
+    <nav className="bg-street-sky sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
@@ -50,23 +51,23 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Nav Links */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-ink-secondary">
-            <Link to="/#campaigns" className="hover:text-ink-primary transition-colors">
+          <div className={`hidden md:flex items-center whitespace-nowrap text-sm font-medium text-ink-secondary ${user ? 'gap-5' : 'gap-8'}`}>
+            <Link to="/campaigns" className="hover:text-ink-primary transition-colors">
               Explore Campaigns
             </Link>
-            <Link to="/#for-brands" className="hover:text-ink-primary transition-colors">
+            <Link to="/#for-brands" className={sectionLink}>
               For Businesses
             </Link>
-            <Link to="/#for-creators" className="hover:text-ink-primary transition-colors">
+            <Link to="/#for-creators" className={sectionLink}>
               For Micro-Creators
             </Link>
-            <Link to="/#calculator" className="hover:text-ink-primary transition-colors">
+            <Link to="/#calculator" className={sectionLink}>
               Reach Estimator
             </Link>
           </div>
 
           {/* Right Action buttons */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-3 whitespace-nowrap">
             {user ? (
               <div className="flex items-center gap-3">
                 {user.role === 'influencer' && (
@@ -120,14 +121,14 @@ export default function Navbar() {
                   <MessageSquare className="w-3.5 h-3.5" />
                   Messages
                   {unreadCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-brand-600 text-white animate-pulse">
+                    <span className="px-1.5 py-0.2 rounded-full text-[12px] font-bold bg-street-sun text-street-ink">
                       {unreadCount}
                     </span>
                   )}
                 </Link>
                 <Link
                   to={getDashboardPath()}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 rounded-lg transition-colors"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-brand-600 bg-white hover:bg-street-cream rounded-lg transition-colors"
                 >
                   <User className="w-3.5 h-3.5" />
                   {user.role === 'business' ? 'Business Portal' : user.role === 'influencer' ? 'Creator Portal' : 'Admin Panel'}
@@ -174,7 +175,7 @@ export default function Navbar() {
       {mobileOpen && (
         <div className="md:hidden border-t border-surface-border bg-surface-panel px-4 pt-3 pb-6 space-y-3">
           <Link
-            to="/#campaigns"
+            to="/campaigns"
             onClick={() => setMobileOpen(false)}
             className="block py-2 text-sm font-medium text-ink-secondary hover:text-ink-primary"
           >
@@ -242,7 +243,7 @@ export default function Navbar() {
                 <Link
                   to="/register"
                   onClick={() => setMobileOpen(false)}
-                  className="w-full text-center py-2 text-sm font-semibold text-white bg-brand-600 rounded-lg"
+                  className="w-full text-center py-2 text-sm font-semibold text-white rounded-lg bg-brand-600"
                 >
                   Get Started
                 </Link>

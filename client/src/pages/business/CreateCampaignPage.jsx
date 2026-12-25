@@ -250,7 +250,7 @@ export default function CreateCampaignPage() {
                 placeholder="e.g. 1x Reel (60s with voiceover) + 2x Stories with Product Tag"
                 className="w-full px-3 py-2 text-sm bg-white border border-surface-border rounded-lg text-ink-primary focus:border-brand-600"
               />
-              <span className="text-[11px] text-ink-muted mt-1 block">
+              <span className="text-[12px] text-ink-muted mt-1 block">
                 Be specific about post format, tags, and minimum video duration.
               </span>
             </div>

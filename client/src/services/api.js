@@ -1,4 +1,9 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+
+// Uploaded images are served by the API server, not by the website
+export function resolveUploadUrl(url) {
+  return url?.startsWith('/uploads/') ? `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}${url}` : url;
+}
 
 export async function apiRequest(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
@@ -12,11 +17,21 @@ export async function apiRequest(endpoint, options = {}) {
     delete headers['Content-Type'];
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include', // Ensures HttpOnly cookies are attached
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include', // Ensures HttpOnly cookies are attached
+    });
+  } catch {
+    // The browser only says "Failed to fetch" when nothing answers
+    throw new Error(
+      import.meta.env.DEV
+        ? 'The backend server is not running. Start it with "npm run dev:server", then try again.'
+        : 'Could not reach VYNORA. Check your connection and try again.'
+    );
+  }
 
   const data = await response.json().catch(() => ({}));
 

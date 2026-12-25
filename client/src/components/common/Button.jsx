@@ -14,7 +14,7 @@ const Button = forwardRef(function Button(
   ref
 ) {
   const baseStyles =
-    'inline-flex items-center justify-center font-semibold rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
+    'inline-flex items-center justify-center font-bold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none';
 
   const variants = {
     primary: 'bg-brand-600 hover:bg-brand-700 text-white focus-visible:outline-brand-600',

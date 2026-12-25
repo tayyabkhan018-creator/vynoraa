@@ -1,9 +1,21 @@
 const { getPool } = require('../config/db');
+const { getActiveSubscription, getBusinessPlan, addSubscriptionPeriod } = require('../utils/subscription');
+const { getPaymentAccounts } = require('../utils/paymentAccounts');
 
 /**
  * Generate a unique Pakistani simulated transaction reference ID
  * Example: TXN-JC-261024-84920
  */
+const PAYMENT_METHODS = ['JazzCash', 'EasyPaisa', 'Bank Transfer'];
+
+// With real payments, money only counts as held or paid once an admin has confirmed it
+const DEPOSITED = () =>
+  getPaymentAccounts().length === 0
+    ? ''
+    : " AND EXISTS (SELECT 1 FROM payments p WHERE p.collaboration_id = collaborations.id AND p.type = 'escrow_hold' AND p.status = 'successful')";
+const PAID_OUT =
+  " AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.collaboration_id = collaborations.id AND p.type = 'escrow_release' AND p.status = 'pending')";
+
 function generateReferenceId(method = 'JazzCash') {
   const prefix = method.toLowerCase().includes('jazz')
     ? 'JC'
@@ -68,59 +80,22 @@ exports.getCurrentSubscription = async (req, res, next) => {
 
     const businessId = bizProfiles[0].id;
 
-    // 2. Query active subscription
-    const [subs] = await pool.query(
-      `SELECT bs.id AS subscription_id, bs.status, bs.starts_at, bs.expires_at,
-              sp.id AS plan_id, sp.name AS plan_name, sp.price_monthly,
-              sp.max_active_campaigns, sp.perks_json
-       FROM business_subscriptions bs
-       JOIN subscription_plans sp ON bs.plan_id = sp.id
-       WHERE bs.business_id = ? AND bs.status = 'active'
-       ORDER BY bs.id DESC LIMIT 1`,
-      [businessId]
-    );
-
-    // If no active subscription record found, default to Starter (Plan 1)
-    let activePlan = null;
-    if (subs.length > 0) {
-      const s = subs[0];
-      activePlan = {
-        subscription_id: s.subscription_id,
-        plan_id: s.plan_id,
-        name: s.plan_name,
-        price_monthly: Number(s.price_monthly),
-        max_active_campaigns: s.max_active_campaigns,
-        perks: typeof s.perks_json === 'string' ? JSON.parse(s.perks_json) : s.perks_json,
-        status: s.status,
-        starts_at: s.starts_at,
-        expires_at: s.expires_at,
-      };
-    } else {
-      const [starterPlans] = await pool.query(
-        'SELECT * FROM subscription_plans WHERE name = "Starter" LIMIT 1'
-      );
-      const starter = starterPlans[0] || {
-        id: 1,
-        name: 'Starter',
-        price_monthly: 0,
-        max_active_campaigns: 2,
-        perks_json: '["Up to 2 active campaigns", "Standard creator discovery"]',
-      };
-      activePlan = {
-        subscription_id: null,
-        plan_id: starter.id,
-        name: starter.name,
-        price_monthly: Number(starter.price_monthly),
-        max_active_campaigns: starter.max_active_campaigns,
-        perks:
-          typeof starter.perks_json === 'string'
-            ? JSON.parse(starter.perks_json)
-            : starter.perks_json,
-        status: 'active',
-        starts_at: null,
-        expires_at: null,
-      };
-    }
+    // 2. Active, non-expired subscription (null = registration fee unpaid or expired)
+    const s = await getActiveSubscription(pool, userId);
+    const activePlan = s
+      ? {
+          subscription_id: s.subscription_id,
+          plan_id: s.plan_id,
+          name: s.name,
+          price_monthly: Number(s.price_monthly),
+          max_active_campaigns: s.max_active_campaigns,
+          perks: typeof s.perks_json === 'string' ? JSON.parse(s.perks_json) : s.perks_json,
+          status: s.status,
+          starts_at: s.starts_at,
+          expires_at: s.expires_at,
+        }
+      : null;
+    const maxAllowed = activePlan?.max_active_campaigns || 0;
 
     // 3. Count active campaigns currently utilized
     const [campCount] = await pool.query(
@@ -131,7 +106,7 @@ exports.getCurrentSubscription = async (req, res, next) => {
     );
 
     const activeCampaigns = campCount[0]?.active_count || 0;
-    const remainingQuota = Math.max(0, activePlan.max_active_campaigns - activeCampaigns);
+    const remainingQuota = Math.max(0, maxAllowed - activeCampaigns);
 
     return res.status(200).json({
       status: 'success',
@@ -139,9 +114,9 @@ exports.getCurrentSubscription = async (req, res, next) => {
         subscription: activePlan,
         usage: {
           active_campaigns: activeCampaigns,
-          max_allowed: activePlan.max_active_campaigns,
+          max_allowed: maxAllowed,
           remaining_quota: remainingQuota,
-          quota_reached: activeCampaigns >= activePlan.max_active_campaigns,
+          quota_reached: activeCampaigns >= maxAllowed,
         },
       },
     });
@@ -151,10 +126,9 @@ exports.getCurrentSubscription = async (req, res, next) => {
 };
 
 /**
- * Simulate Pakistani Payment Checkout (JazzCash, EasyPaisa, Bank Transfer)
- * Supports:
- *  1. 'subscription_fee': Upgrades business plan
- *  2. 'escrow_hold': Deposits/locks funds for a campaign/collaboration
+ * Demo checkout. No money moves, so it never asks for an account number or payment proof.
+ *  1. 'subscription_fee': activates or renews the business plan
+ *  2. 'escrow_hold': records the deposit for a contract that has none yet
  * POST /api/v1/payments/checkout/simulate
  */
 exports.simulateCheckout = async (req, res, next) => {
@@ -165,11 +139,8 @@ exports.simulateCheckout = async (req, res, next) => {
     const userId = req.user.id;
     const {
       type, // 'subscription_fee' | 'escrow_hold'
-      plan_id,
       collaboration_id,
-      payment_method = 'JazzCash', // 'JazzCash' | 'EasyPaisa' | 'Bank Transfer'
-      account_number,
-      otp_pin,
+      payment_method = 'JazzCash',
     } = req.body;
 
     if (!['subscription_fee', 'escrow_hold'].includes(type)) {
@@ -180,12 +151,20 @@ exports.simulateCheckout = async (req, res, next) => {
       });
     }
 
-    // Basic mobile wallet format validation
-    if (!account_number || account_number.trim().length < 10) {
+    if (!PAYMENT_METHODS.includes(payment_method)) {
       connection.release();
       return res.status(400).json({
         status: 'error',
-        message: 'Please provide a valid 11-digit mobile wallet number (e.g. 03001234567)',
+        message: `Choose one of these payment methods: ${PAYMENT_METHODS.join(', ')}`,
+      });
+    }
+
+    // Once real payment accounts are set, an admin has to approve every payment
+    if (getPaymentAccounts().length > 0) {
+      connection.release();
+      return res.status(403).json({
+        status: 'error',
+        message: 'Demo payments are switched off. Send a real payment instead.',
       });
     }
 
@@ -199,22 +178,8 @@ exports.simulateCheckout = async (req, res, next) => {
     // CASE A: Subscription Fee Payment
     // ==========================================
     if (type === 'subscription_fee') {
-      if (!plan_id) {
-        await connection.rollback();
-        connection.release();
-        return res.status(400).json({
-          status: 'error',
-          message: 'plan_id is required for subscription upgrades',
-        });
-      }
-
-      // Fetch plan details
-      const [plans] = await connection.query(
-        'SELECT id, name, price_monthly, max_active_campaigns FROM subscription_plans WHERE id = ?',
-        [plan_id]
-      );
-
-      if (plans.length === 0) {
+      const plan = await getBusinessPlan(connection);
+      if (!plan) {
         await connection.rollback();
         connection.release();
         return res.status(404).json({
@@ -223,9 +188,8 @@ exports.simulateCheckout = async (req, res, next) => {
         });
       }
 
-      const plan = plans[0];
       amount = Number(plan.price_monthly);
-      description = `Upgraded to ${plan.name} Tier (${plan.max_active_campaigns} active campaigns)`;
+      description = `${plan.name}: 30 days business access (${plan.max_active_campaigns} active campaigns)`;
 
       // Get business profile
       const [biz] = await connection.query(
@@ -242,23 +206,7 @@ exports.simulateCheckout = async (req, res, next) => {
         });
       }
 
-      const businessId = biz[0].id;
-
-      // Deactivate any currently active subscriptions for this business
-      await connection.query(
-        "UPDATE business_subscriptions SET status = 'cancelled' WHERE business_id = ? AND status = 'active'",
-        [businessId]
-      );
-
-      // Create new active business subscription (valid for 30 days)
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 30);
-
-      await connection.query(
-        `INSERT INTO business_subscriptions (business_id, plan_id, status, starts_at, expires_at)
-         VALUES (?, ?, 'active', CURRENT_TIMESTAMP, ?)`,
-        [businessId, plan.id, expiresAt]
-      );
+      await addSubscriptionPeriod(connection, { userId, businessId: biz[0].id, planId: plan.id });
 
       // Log payment in ledger
       await connection.query(
@@ -288,13 +236,14 @@ exports.simulateCheckout = async (req, res, next) => {
         });
       }
 
-      // Fetch collaboration details
+      // Only the business that owns the contract can pay for it
       const [collabs] = await connection.query(
         `SELECT col.id, col.agreed_rate, col.status, c.title as campaign_title
          FROM collaborations col
          JOIN campaigns c ON col.campaign_id = c.id
-         WHERE col.id = ? FOR UPDATE`,
-        [collaboration_id]
+         JOIN business_profiles bp ON col.business_id = bp.id
+         WHERE col.id = ? AND bp.user_id = ? FOR UPDATE`,
+        [Number(collaboration_id), userId]
       );
 
       if (collabs.length === 0) {
@@ -307,6 +256,20 @@ exports.simulateCheckout = async (req, res, next) => {
       }
 
       const collab = collabs[0];
+
+      const [deposits] = await connection.query(
+        "SELECT id FROM payments WHERE collaboration_id = ? AND type = 'escrow_hold' AND status = 'successful' LIMIT 1",
+        [collab.id]
+      );
+      if (deposits.length > 0) {
+        await connection.rollback();
+        connection.release();
+        return res.status(409).json({
+          status: 'error',
+          message: 'The deposit for this contract is already recorded.',
+        });
+      }
+
       amount = Number(collab.agreed_rate);
       description = `Escrow Hold deposit for "${collab.campaign_title}"`;
 
@@ -330,13 +293,12 @@ exports.simulateCheckout = async (req, res, next) => {
 
     return res.status(200).json({
       status: 'success',
-      message: `Simulated payment of PKR ${amount.toLocaleString()} via ${payment_method} successful!`,
+      message: `Demo payment of PKR ${amount.toLocaleString()} recorded. No money was moved.`,
       data: {
         reference_id: referenceId,
         amount,
         type,
         payment_method,
-        account_number: `*******${account_number.slice(-4)}`,
         status: 'successful',
         description,
         timestamp: new Date().toISOString(),
@@ -363,19 +325,22 @@ exports.getPaymentLedger = async (req, res, next) => {
     let params = [];
 
     if (role === 'admin') {
-      // Superadmin sees all platform transactions
+      // Superadmin sees all platform transactions (including subscription fees without collaboration_id)
       sql = `
         SELECT p.*, u.email as user_email, u.role as user_role,
                col.campaign_id, c.title as campaign_title,
-               bp.company_name, ip.full_name as influencer_name
+               COALESCE(bp.company_name, ubp.company_name) as company_name,
+               COALESCE(ip.full_name, uip.full_name) as influencer_name
         FROM payments p
         JOIN users u ON p.user_id = u.id
+        LEFT JOIN business_profiles ubp ON ubp.user_id = u.id
+        LEFT JOIN influencer_profiles uip ON uip.user_id = u.id
         LEFT JOIN collaborations col ON p.collaboration_id = col.id
         LEFT JOIN campaigns c ON col.campaign_id = c.id
         LEFT JOIN business_profiles bp ON c.business_id = bp.id
         LEFT JOIN influencer_profiles ip ON col.influencer_id = ip.id
         ORDER BY p.created_at DESC
-        LIMIT 100
+        LIMIT 200
       `;
     } else if (role === 'business') {
       // Business sees their subscription fees and their collaboration escrow holds/releases
@@ -414,6 +379,8 @@ exports.getPaymentLedger = async (req, res, next) => {
       data: {
         transactions: transactions.map((t) => ({
           ...t,
+          // Wallet numbers are phone numbers, so nobody sees the other side's
+          ...(role !== 'admin' && t.user_id !== userId && { account_number: null, proof_screenshot_url: null }),
           amount: Number(t.amount),
         })),
       },
@@ -447,7 +414,7 @@ exports.getEscrowSummary = async (req, res, next) => {
       const [activeEscrow] = await pool.query(
         `SELECT COALESCE(SUM(agreed_rate), 0) AS total_locked, COUNT(*) AS count_locked
          FROM collaborations
-         WHERE business_id = ? AND status IN ('in_progress', 'submitted', 'revision_requested')`,
+         WHERE business_id = ? AND status IN ('in_progress', 'submitted', 'revision_requested')${DEPOSITED()}`,
         [businessId]
       );
 
@@ -455,7 +422,7 @@ exports.getEscrowSummary = async (req, res, next) => {
       const [releasedEscrow] = await pool.query(
         `SELECT COALESCE(SUM(agreed_rate), 0) AS total_released, COUNT(*) AS count_released
          FROM collaborations
-         WHERE business_id = ? AND status = 'completed'`,
+         WHERE business_id = ? AND status = 'completed'${PAID_OUT}`,
         [businessId]
       );
 
@@ -491,7 +458,7 @@ exports.getEscrowSummary = async (req, res, next) => {
       const [pending] = await pool.query(
         `SELECT COALESCE(SUM(agreed_rate), 0) AS pending_amount, COUNT(*) AS pending_count
          FROM collaborations
-         WHERE influencer_id = ? AND status IN ('in_progress', 'submitted', 'revision_requested')`,
+         WHERE influencer_id = ? AND status IN ('in_progress', 'submitted', 'revision_requested')${DEPOSITED()}`,
         [influencerId]
       );
 
@@ -499,7 +466,7 @@ exports.getEscrowSummary = async (req, res, next) => {
       const [paid] = await pool.query(
         `SELECT COALESCE(SUM(agreed_rate), 0) AS earned_amount, COUNT(*) AS paid_count
          FROM collaborations
-         WHERE influencer_id = ? AND status = 'completed'`,
+         WHERE influencer_id = ? AND status = 'completed'${PAID_OUT}`,
         [influencerId]
       );
 

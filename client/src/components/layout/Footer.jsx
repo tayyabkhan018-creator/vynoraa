@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL } from '../../utils/contact';
 
-export default function Footer() {
+export default function Footer({ className = 'mt-20' }) {
   return (
-    <footer className="bg-surface-panel border-t border-surface-border mt-20">
+    <footer className={`bg-surface-panel border-t border-surface-border ${className}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           {/* Brand Info */}
@@ -14,6 +15,15 @@ export default function Footer() {
             <div className="mt-4 text-xs text-ink-faint">
               Piloted in Peshawar, Islamabad, and Lahore &bull; BSCS Final Year Project
             </div>
+            <p className="mt-5 text-base text-ink-secondary">
+              Questions? Email us at{' '}
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="inline-block font-semibold text-ink-primary underline underline-offset-4 break-all"
+              >
+                {CONTACT_EMAIL}
+              </a>
+            </p>
           </div>
 
           {/* Quick Links */}

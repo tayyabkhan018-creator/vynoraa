@@ -42,7 +42,7 @@ export default function InfluencerDashboard() {
     try {
       const res = await api.get('/applications/influencer/stats');
       if (res.status === 'success') {
-        setStats(res.data);
+        setStats({ ...res.data, ...res.data.metrics });
       }
     } catch (err) {
       setError(err.message || 'Failed to fetch creator metrics');
@@ -58,13 +58,13 @@ export default function InfluencerDashboard() {
   return (
     <div className="min-h-screen bg-surface-ground">
       {/* Top Navbar */}
-      <nav className="bg-surface-panel border-b border-surface-border sticky top-0 z-30 px-6 py-3.5 shadow-sm">
+      <nav className="bg-street-sky sticky top-0 z-30 px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2">
               <img src="/logo.svg" alt="VYNORA" className="h-8 w-auto" />
             </Link>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="hidden sm:inline-flex whitespace-nowrap text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
               Micro-Creator Portal
             </span>
           </div>
@@ -182,7 +182,7 @@ export default function InfluencerDashboard() {
               </Link>
               <Link
                 to="/campaigns"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-sm transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Browse Campaigns
@@ -209,7 +209,7 @@ export default function InfluencerDashboard() {
             </div>
             <Link
               to="/influencer/collaborations"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors whitespace-nowrap self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 transition-colors whitespace-nowrap self-start sm:self-auto"
             >
               Address Revisions
               <ArrowRight className="w-3.5 h-3.5" />
@@ -367,12 +367,12 @@ export default function InfluencerDashboard() {
                 >
                   <div className="flex items-start gap-4">
                     <div className="w-10 h-10 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-center font-bold text-brand-700 text-sm flex-shrink-0">
-                      {(camp.brand_name || 'B').charAt(0).toUpperCase()}
+                      {(camp.company_name || 'B').charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-ink-muted uppercase tracking-wider">
-                          {camp.brand_name}
+                          {camp.company_name}
                         </span>
                         <span className="text-xs text-ink-faint">&bull;</span>
                         <span className="text-xs font-medium px-2 py-0.5 rounded bg-surface-subtle text-ink-secondary border border-surface-border">
@@ -388,7 +388,7 @@ export default function InfluencerDashboard() {
                         </span>
                         <span>&bull;</span>
                         <span>
-                          <strong className="text-ink-primary">{camp.spots_remaining}</strong>{' '}
+                          <strong className="text-ink-primary">{camp.spots_left}</strong>{' '}
                           spots open
                         </span>
                       </div>
@@ -398,7 +398,7 @@ export default function InfluencerDashboard() {
                   <div className="flex items-center gap-3 self-end sm:self-center flex-shrink-0">
                     <Link
                       to={`/campaigns/${camp.id}`}
-                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
+                      className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
                     >
                       View & Pitch
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -486,7 +486,7 @@ export default function InfluencerDashboard() {
               </span>
               <h3 className="text-base font-bold text-ink-primary">Wallet & Payouts</h3>
               <p className="text-xs text-ink-muted mt-0.5">
-                View lifetime earnings, pending escrow, and JazzCash/EasyPaisa receipts.
+                See your earnings and payment history.
               </p>
             </div>
             <span className="text-sm font-semibold text-emerald-600 ml-4 flex-shrink-0">&rarr;</span>

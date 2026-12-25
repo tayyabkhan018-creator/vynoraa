@@ -23,6 +23,35 @@ async function runMigrations() {
   try {
     console.log('[Migration] Executing schema SQL script...');
     await connection.query(schemaSql);
+
+    // Ensure incremental columns exist on existing databases
+    const optionalPaymentColumns = [
+      { name: 'account_number', definition: 'VARCHAR(50) NULL AFTER payment_method' },
+      { name: 'proof_screenshot_url', definition: 'VARCHAR(500) NULL AFTER account_number' },
+    ];
+    for (const col of optionalPaymentColumns) {
+      const [existing] = await connection.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'payments' AND COLUMN_NAME = ?`,
+        [col.name]
+      );
+      if (existing.length === 0) {
+        await connection.query(`ALTER TABLE payments ADD COLUMN ${col.name} ${col.definition}`);
+        console.log(`[Migration] Added column payments.${col.name}.`);
+      }
+    }
+
+    const [googleColumn] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'google_sub'`
+    );
+    if (googleColumn.length === 0) {
+      await connection.query(
+        'ALTER TABLE users ADD COLUMN google_sub VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL UNIQUE AFTER password_hash'
+      );
+      console.log('[Migration] Added column users.google_sub.');
+    }
+
     console.log('[Migration] All tables and constraints created successfully.');
   } catch (error) {
     console.error('[Migration] Failed executing migration:', error.message);

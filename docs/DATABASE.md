@@ -7,7 +7,7 @@
 - **Storage Engine**: `InnoDB` with strict Foreign Key constraints
 
 ## 2. Table Catalog
-1. `users`: Core authentication and role assignments (`business`, `influencer`, `admin`).
+1. `users`: Core authentication and role assignments (`business`, `influencer`, `admin`). `google_sub` holds the connected Google account ID.
 2. `business_profiles`: Company details, contact, city, and branding.
 3. `influencer_profiles`: Creator details, niches, minimum rates, and bio.
 4. `social_accounts`: Influencer external profile links (Instagram, TikTok, YouTube).
@@ -19,3 +19,6 @@
 10. `payments`: Ledger for simulated subscription and escrow transactions.
 11. `notifications`: In-app state change alerts.
 12. `admin_audit_logs`: Audit trail for moderation actions.
+13. `password_resets`: Hashed, single-use password reset tokens with expiry.
+14. `support_messages`: Messages between admins and a brand or creator, one thread per user.
+15. `blocked_messages`: Chat messages stopped for containing a phone number or email address, with who sent them and whether an admin has reviewed them.

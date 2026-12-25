@@ -3,8 +3,12 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 const { getPool } = require('./config/db');
+const { getSecret } = require('./config/environment');
 
 const app = express();
+
+// Number of proxies in front of the server, so sign in limits see each visitor's own address
+app.set('trust proxy', Number(process.env.TRUST_PROXY) || 0);
 
 // Middleware
 app.use(cors({
@@ -13,7 +17,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser(process.env.COOKIE_SECRET || 'vynora_cookie_secret'));
+app.use(cookieParser(getSecret('COOKIE_SECRET')));
 
 // Static uploads serving
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));

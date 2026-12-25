@@ -204,7 +204,7 @@ export default function CampaignDetailPage() {
                 ? 'bg-amber-50 border-amber-200 text-amber-900'
                 : appStatus.application.status === 'rejected'
                 ? 'bg-rose-50 border-rose-200 text-rose-900'
-                : 'bg-zinc-50 border-zinc-200 text-zinc-900'
+                : 'bg-surface-subtle border-surface-border text-ink-primary'
             }`}
           >
             <div className="space-y-1">
@@ -246,11 +246,11 @@ export default function CampaignDetailPage() {
               {appStatus.application.status === 'pending' && (
                 confirmingWithdraw ? (
                   <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-rose-200">
-                    <span className="text-[10px] font-bold text-rose-700 px-1">Confirm?</span>
+                    <span className="text-[12px] font-bold text-rose-700 px-1">Confirm?</span>
                     <Button
                       variant="primary"
                       size="sm"
-                      className="text-[11px] py-0.5 px-2 bg-rose-600 hover:bg-rose-700"
+                      className="text-[12px] py-0.5 px-2 bg-rose-600 hover:bg-rose-700"
                       onClick={handleWithdraw}
                     >
                       Yes
@@ -258,7 +258,7 @@ export default function CampaignDetailPage() {
                     <Button
                       variant="neutral"
                       size="sm"
-                      className="text-[11px] py-0.5 px-2"
+                      className="text-[12px] py-0.5 px-2"
                       onClick={() => setConfirmingWithdraw(false)}
                     >
                       No
@@ -300,7 +300,7 @@ export default function CampaignDetailPage() {
                   {campaign.target_platform}
                 </Badge>
                 {isCapacityReached ? (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200 flex items-center gap-1">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-surface-subtle text-ink-secondary border border-surface-border flex items-center gap-1">
                     <Lock className="w-3 h-3" />
                     Capacity Filled ({campaign.accepted_influencers}/{campaign.required_influencers})
                   </span>
@@ -326,14 +326,14 @@ export default function CampaignDetailPage() {
 
             {/* Compensation Pill */}
             <div className="bg-surface-subtle p-4 rounded-xl border border-surface-border text-left sm:text-right flex-shrink-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
                 Compensation per Creator
               </span>
               <span className="text-2xl font-black text-emerald-600 block mt-0.5 font-mono">
                 PKR {Number(campaign.budget_per_influencer).toLocaleString()}
               </span>
-              <span className="text-[11px] text-ink-faint block mt-0.5">
-                Secured via Milestone Escrow
+              <span className="text-[12px] text-ink-faint block mt-0.5">
+                Paid through VYNORA
               </span>
             </div>
           </div>
@@ -341,7 +341,7 @@ export default function CampaignDetailPage() {
           {/* Key Parameters Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-6 border-b border-surface-border">
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
                 Deliverables
               </span>
               <span className="text-xs font-bold text-ink-primary block mt-1">
@@ -350,7 +350,7 @@ export default function CampaignDetailPage() {
             </div>
 
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
                 Deadline
               </span>
               <span className="text-xs font-bold text-ink-primary block mt-1">
@@ -359,7 +359,7 @@ export default function CampaignDetailPage() {
             </div>
 
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
                 Target Platform
               </span>
               <span className="text-xs font-bold text-ink-primary block mt-1 capitalize">
@@ -368,7 +368,7 @@ export default function CampaignDetailPage() {
             </div>
 
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+              <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
                 Applicants
               </span>
               <span className="text-xs font-bold text-ink-primary block mt-1">
@@ -457,7 +457,7 @@ export default function CampaignDetailPage() {
               </button>
 
               <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-brand-600">
                   Gig Application
                 </span>
                 <h3 className="text-xl font-black text-ink-primary">
@@ -501,7 +501,7 @@ export default function CampaignDetailPage() {
                       placeholder="e.g. 15000"
                     />
                   </div>
-                  <span className="text-[11px] text-ink-muted mt-1 block">
+                  <span className="text-[12px] text-ink-muted mt-1 block">
                     Brand budget is PKR {Number(campaign.budget_per_influencer).toLocaleString()} per creator.
                   </span>
                 </div>
@@ -518,7 +518,7 @@ export default function CampaignDetailPage() {
                     placeholder="Briefly introduce why your audience is a match, your creative angle, and expected delivery turnaround..."
                     className="w-full px-3 py-2 border border-surface-border rounded-lg text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
                   />
-                  <div className="flex justify-between text-[11px] text-ink-muted mt-1">
+                  <div className="flex justify-between text-[12px] text-ink-muted mt-1">
                     <span>Minimum 10 characters</span>
                     <span>{pitchMessage.length} characters</span>
                   </div>

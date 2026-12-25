@@ -1,3 +1,4 @@
+const { randomUUID } = require('crypto');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -15,8 +16,8 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     const safeExt = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ext : '.jpg';
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    cb(null, `img-${uniqueSuffix}${safeExt}`);
+    // Payment receipts are private, so the address must be impossible to guess
+    cb(null, `img-${randomUUID()}${safeExt}`);
   },
 });
 

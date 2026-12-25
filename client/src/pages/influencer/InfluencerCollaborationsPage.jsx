@@ -20,6 +20,7 @@ import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
+import { API_BASE_URL, resolveUploadUrl } from '../../services/api';
 
 export default function InfluencerCollaborationsPage() {
   const [collaborations, setCollaborations] = useState([]);
@@ -37,8 +38,8 @@ export default function InfluencerCollaborationsPage() {
     try {
       const url =
         selectedFilter === 'all'
-          ? '/api/v1/collaborations'
-          : `/api/v1/collaborations?status=${selectedFilter}`;
+          ? `${API_BASE_URL}/collaborations`
+          : `${API_BASE_URL}/collaborations?status=${selectedFilter}`;
       const res = await fetch(url, { credentials: 'include' });
       const json = await res.json();
       if (res.ok && json.status === 'success') {
@@ -75,7 +76,7 @@ export default function InfluencerCollaborationsPage() {
         );
       case 'submitted':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-500/20">
             <CheckCircle2 className="w-3 h-3" />
             Under Brand Review
           </span>
@@ -172,7 +173,7 @@ export default function InfluencerCollaborationsPage() {
                 <h4 className="text-xs font-bold text-rose-600">
                   Action Required: {revisionCount} collaboration(s) requested revisions
                 </h4>
-                <p className="text-[11px] text-ink-secondary mt-0.5">
+                <p className="text-[12px] text-ink-secondary mt-0.5">
                   The brand reviewed your deliverable and requested adjustments. Please inspect their feedback and resubmit.
                 </p>
               </div>
@@ -206,7 +207,7 @@ export default function InfluencerCollaborationsPage() {
             >
               {tab.label}
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                className={`px-1.5 py-0.5 rounded-full text-[12px] ${
                   selectedFilter === tab.id
                     ? 'bg-surface-ground text-ink-primary'
                     : tab.highlight && tab.count > 0
@@ -263,16 +264,22 @@ export default function InfluencerCollaborationsPage() {
                   <div className="flex items-center justify-between gap-2 mb-3">
                     {getStatusBadge(collab.status)}
                     <div className="text-right">
-                      <span className="text-[10px] text-ink-muted block uppercase">Payout</span>
+                      <span className="text-[12px] text-ink-muted block uppercase">Payout</span>
                       <span className="text-xs font-bold text-brand-600">
                         ₨ {Number(collab.agreed_rate).toLocaleString()}
                       </span>
                     </div>
                   </div>
 
+                  {['unpaid', 'pending', 'failed'].includes(collab.deposit_status) && collab.status === 'in_progress' && (
+                    <p className="mb-3 text-sm font-semibold text-amber-800">
+                      Wait for the deposit before you start
+                    </p>
+                  )}
+
                   {/* Campaign title & platform */}
                   <div className="mb-4">
-                    <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+                    <span className="text-[12px] font-semibold text-ink-muted uppercase tracking-wider">
                       {collab.campaign_platform || 'Instagram'} • {collab.campaign_category}
                     </span>
                     <h3 className="text-sm font-bold text-ink-primary line-clamp-2 mt-0.5" title={collab.campaign_title}>
@@ -284,7 +291,7 @@ export default function InfluencerCollaborationsPage() {
                   <div className="flex items-center gap-3 p-3 bg-surface-ground rounded-lg border border-surface-border mb-4">
                     <div className="w-10 h-10 rounded-lg bg-surface-panel border border-surface-border flex items-center justify-center font-bold text-xs text-brand-700 overflow-hidden flex-shrink-0">
                       {collab.business_logo_url ? (
-                        <img src={collab.business_logo_url} alt={collab.company_name} className="w-full h-full object-cover" />
+                        <img src={resolveUploadUrl(collab.business_logo_url)} alt={collab.company_name} className="w-full h-full object-cover" />
                       ) : (
                         collab.company_name?.slice(0, 2).toUpperCase()
                       )}
@@ -293,7 +300,7 @@ export default function InfluencerCollaborationsPage() {
                       <div className="text-xs font-bold text-ink-primary truncate">
                         {collab.company_name}
                       </div>
-                      <div className="text-[11px] text-ink-muted truncate">
+                      <div className="text-[12px] text-ink-muted truncate">
                         {collab.business_city || 'Pakistan'}
                       </div>
                     </div>
@@ -301,7 +308,7 @@ export default function InfluencerCollaborationsPage() {
 
                   {/* Deliverables summary / deadline */}
                   <div className="space-y-1.5 text-xs text-ink-secondary mb-4">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-[12px]">
                       <span className="text-ink-muted flex items-center gap-1">
                         <Calendar className="w-3 h-3" /> Due Date:
                       </span>
@@ -311,7 +318,7 @@ export default function InfluencerCollaborationsPage() {
                     </div>
 
                     {collab.deliverable_summary && (
-                      <p className="text-[11px] text-ink-muted line-clamp-1 italic">
+                      <p className="text-[12px] text-ink-muted line-clamp-1 italic">
                         "{collab.deliverable_summary}"
                       </p>
                     )}
@@ -320,7 +327,7 @@ export default function InfluencerCollaborationsPage() {
 
                 {/* Card Action footer */}
                 <div className="pt-3 border-t border-surface-border flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-ink-muted">
+                  <span className="text-[12px] text-ink-muted">
                     Contract #{collab.id}
                   </span>
 

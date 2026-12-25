@@ -110,7 +110,7 @@ export default function MyApplicationsPage() {
         {/* Stats Row */}
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-surface-panel border border-surface-border p-4 rounded-xl">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted block">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted block">
               Total Pitches
             </span>
             <span className="text-2xl font-black text-ink-primary block mt-1 font-mono">
@@ -119,7 +119,7 @@ export default function MyApplicationsPage() {
           </div>
 
           <div className="bg-surface-panel border border-surface-border p-4 rounded-xl">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 block">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-amber-600 block">
               Pending Review
             </span>
             <span className="text-2xl font-black text-amber-600 block mt-1 font-mono">
@@ -128,7 +128,7 @@ export default function MyApplicationsPage() {
           </div>
 
           <div className="bg-surface-panel border border-surface-border p-4 rounded-xl">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 block">
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-emerald-600 block">
               Accepted Gigs
             </span>
             <span className="text-2xl font-black text-emerald-600 block mt-1 font-mono">
@@ -166,7 +166,7 @@ export default function MyApplicationsPage() {
             }`}
           >
             All Applications
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-white/20">
               {applications.length}
             </span>
           </button>
@@ -254,7 +254,7 @@ export default function MyApplicationsPage() {
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : isRejected
                               ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'bg-zinc-100 text-zinc-600'
+                              : 'bg-surface-subtle text-ink-secondary'
                           }`}
                         >
                           {app.application_status}
@@ -283,13 +283,13 @@ export default function MyApplicationsPage() {
                     {/* Financial details & Action */}
                     <div className="text-left sm:text-right flex-shrink-0 space-y-2">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-ink-muted block">
                           Your Proposed Rate
                         </span>
                         <span className="text-lg font-black text-emerald-600 block">
                           PKR {Number(app.proposed_rate).toLocaleString()}
                         </span>
-                        <span className="text-[10px] text-ink-faint block">
+                        <span className="text-[12px] text-ink-faint block">
                           Campaign Budget: PKR {Number(app.budget_per_influencer).toLocaleString()}
                         </span>
                       </div>
@@ -312,11 +312,11 @@ export default function MyApplicationsPage() {
                         {isPending && (
                           confirmWithdrawId === app.id ? (
                             <div className="flex items-center gap-1 bg-surface-subtle p-1 rounded-lg border border-rose-200">
-                              <span className="text-[10px] font-bold text-rose-700 px-1">Withdraw?</span>
+                              <span className="text-[12px] font-bold text-rose-700 px-1">Withdraw?</span>
                               <Button
                                 variant="primary"
                                 size="sm"
-                                className="text-[11px] py-0.5 px-2 bg-rose-600 hover:bg-rose-700"
+                                className="text-[12px] py-0.5 px-2 bg-rose-600 hover:bg-rose-700"
                                 disabled={actionLoadingId === app.id}
                                 onClick={() => handleWithdraw(app.id)}
                               >
@@ -325,7 +325,7 @@ export default function MyApplicationsPage() {
                               <Button
                                 variant="neutral"
                                 size="sm"
-                                className="text-[11px] py-0.5 px-2 bg-white"
+                                className="text-[12px] py-0.5 px-2 bg-white"
                                 onClick={() => setConfirmWithdrawId(null)}
                               >
                                 No
@@ -350,7 +350,7 @@ export default function MyApplicationsPage() {
 
                   {/* Pitch message snippet */}
                   <div className="mt-4 pt-3 border-t border-surface-border bg-surface-subtle/50 rounded-lg p-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-ink-muted block">
                       Your Submitted Pitch:
                     </span>
                     <p className="text-xs text-ink-secondary italic mt-1 leading-relaxed">

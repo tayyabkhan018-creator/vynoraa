@@ -1,7 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { getPool } = require('../config/db');
+const { getSecret } = require('../config/environment');
+const { getActiveSubscription } = require('../utils/subscription');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'vynora_dev_super_secret_jwt_key_replace_in_production_2026';
+const JWT_SECRET = getSecret('JWT_SECRET');
 const TOKEN_COOKIE_NAME = 'vynora_token';
 
 // Middleware to verify session token in HttpOnly cookie
@@ -68,6 +70,23 @@ function requireRole(...allowedRoles) {
   };
 }
 
+// Business guard: blocks business actions until the monthly registration fee is paid
+async function requireActiveSubscription(req, res, next) {
+  try {
+    if (req.user?.role !== 'business') return next();
+    const sub = await getActiveSubscription(getPool(), req.user.id);
+    if (!sub) {
+      return res.status(402).json({
+        status: 'error',
+        message: 'Your business subscription is inactive. Please pay the PKR 3,000 monthly registration fee to continue.',
+      });
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Helper to set HttpOnly session cookie
 function setAuthCookie(res, userPayload) {
   const token = jwt.sign(
@@ -98,6 +117,7 @@ function clearAuthCookie(res) {
 module.exports = {
   requireAuth,
   requireRole,
+  requireActiveSubscription,
   setAuthCookie,
   clearAuthCookie,
 };

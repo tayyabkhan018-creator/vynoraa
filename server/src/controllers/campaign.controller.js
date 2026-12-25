@@ -1,5 +1,7 @@
 const { getPool } = require('../config/db');
 
+const CANCELLED_MESSAGE = 'This campaign was cancelled. Message the VYNORA admins if you think it should be restored.';
+
 // Browse all published campaigns (Public / Influencer)
 async function listCampaigns(req, res) {
   const { category, platform, city, search } = req.query;
@@ -203,6 +205,9 @@ async function updateCampaign(req, res) {
     if (existing.length === 0) {
       return res.status(404).json({ status: 'error', message: 'Campaign not found or unauthorized.' });
     }
+    if (existing[0].status === 'cancelled') {
+      return res.status(409).json({ status: 'error', message: CANCELLED_MESSAGE });
+    }
 
     await pool.query(
       `UPDATE campaigns 
@@ -236,12 +241,13 @@ async function updateCampaign(req, res) {
   }
 }
 
-// Toggle campaign status (draft, published, paused, cancelled)
+// Publish, unpublish or cancel a campaign.
+// Cancelled is final here: admins take campaigns down that way, and only they can restore one.
 async function updateCampaignStatus(req, res) {
   const { id } = req.params;
   const { status } = req.body;
 
-  const validStatuses = ['draft', 'published', 'in_progress', 'completed', 'cancelled'];
+  const validStatuses = ['draft', 'published', 'cancelled'];
   if (!validStatuses.includes(status)) {
     return res.status(400).json({ status: 'error', message: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
   }
@@ -254,11 +260,21 @@ async function updateCampaignStatus(req, res) {
     }
 
     const [result] = await pool.query(
-      'UPDATE campaigns SET status = ? WHERE id = ? AND business_id = ?',
+      "UPDATE campaigns SET status = ? WHERE id = ? AND business_id = ? AND status IN ('draft', 'published')",
       [status, id, biz.id]
     );
 
     if (result.affectedRows === 0) {
+      const [[campaign]] = await pool.query('SELECT status FROM campaigns WHERE id = ? AND business_id = ?', [id, biz.id]);
+      if (campaign) {
+        return res.status(409).json({
+          status: 'error',
+          message:
+            campaign.status === 'cancelled'
+              ? CANCELLED_MESSAGE
+              : `The status of a campaign that is ${campaign.status.replace('_', ' ')} can no longer be changed.`,
+        });
+      }
       return res.status(404).json({ status: 'error', message: 'Campaign not found or unauthorized.' });
     }
 

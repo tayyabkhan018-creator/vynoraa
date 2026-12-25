@@ -42,7 +42,7 @@ export default function BusinessDashboard() {
     try {
       const res = await api.get('/campaigns/business/stats');
       if (res.status === 'success') {
-        setStats(res.data);
+        setStats({ ...res.data, ...res.data.metrics });
       }
     } catch (err) {
       setError(err.message || 'Failed to fetch business statistics');
@@ -92,13 +92,13 @@ export default function BusinessDashboard() {
   return (
     <div className="min-h-screen bg-surface-ground">
       {/* Top Navbar */}
-      <nav className="bg-surface-panel border-b border-surface-border sticky top-0 z-30 px-6 py-3.5 shadow-sm">
+      <nav className="bg-street-sky sticky top-0 z-30 px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2">
               <img src="/logo.svg" alt="VYNORA" className="h-8 w-auto" />
             </Link>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="hidden sm:inline-flex whitespace-nowrap text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               Business Portal
             </span>
           </div>
@@ -219,9 +219,9 @@ export default function BusinessDashboard() {
 
         {/* Actionable Alerts (Deliverables awaiting review & Pending applications) */}
         {stats?.needsReviewCount > 0 && (
-          <div className="p-4 rounded-xl bg-amber-500/[0.08] border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-700 flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
@@ -418,7 +418,7 @@ export default function BusinessDashboard() {
                               {app.influencer_name}
                             </span>
                             <span className="text-xs text-ink-muted">
-                              @{app.influencer_username || 'creator'}
+                              @{app.influencer_handle || 'creator'}
                             </span>
                             <span className="text-xs text-ink-faint">&bull;</span>
                             <span className="text-xs text-ink-secondary">{app.influencer_city}</span>
@@ -502,7 +502,7 @@ export default function BusinessDashboard() {
                             {collab.influencer_name}
                           </span>
                           <span className="text-xs text-ink-muted">
-                            @{collab.influencer_username || 'creator'}
+                            @{collab.influencer_handle || 'creator'}
                           </span>
                         </div>
                         <p className="text-xs text-ink-secondary mt-0.5 truncate">
@@ -560,7 +560,7 @@ export default function BusinessDashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button
             onClick={() => navigate('/business/collaborations')}
-            className="p-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] hover:bg-amber-500/[0.08] flex items-center justify-between transition-colors text-left"
+            className="p-5 rounded-xl border border-amber-500/30 bg-amber-50 hover:bg-amber-100 flex items-center justify-between transition-colors text-left"
           >
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-600 block mb-1">
@@ -632,7 +632,7 @@ export default function BusinessDashboard() {
               </span>
               <h3 className="text-base font-bold text-ink-primary">Plans & Escrow</h3>
               <p className="text-xs text-ink-muted mt-0.5">
-                Manage your tier, campaign quota, and JazzCash/EasyPaisa escrow ledger.
+                See your plan, campaign limit and payments.
               </p>
             </div>
             <span className="text-sm font-semibold text-emerald-600 ml-4 flex-shrink-0">&rarr;</span>

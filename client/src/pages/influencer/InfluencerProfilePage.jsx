@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
+import { api, resolveUploadUrl } from '../../services/api';
 import {
   Sparkles,
   MapPin,
@@ -229,7 +229,7 @@ export default function InfluencerProfilePage() {
               <div className="flex items-center gap-6">
                 <div className="w-20 h-20 rounded-full border border-surface-border bg-surface-subtle overflow-hidden flex items-center justify-center flex-shrink-0">
                   {avatarUrl ? (
-                    <img src={`http://localhost:5000${avatarUrl}`} alt="Avatar" className="w-full h-full object-cover" />
+                    <img src={resolveUploadUrl(avatarUrl)} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
                     <Sparkles className="w-8 h-8 text-rose-400" />
                   )}
@@ -247,7 +247,7 @@ export default function InfluencerProfilePage() {
                       className="hidden"
                     />
                   </label>
-                  <p className="text-[11px] text-ink-faint mt-1.5">
+                  <p className="text-[12px] text-ink-faint mt-1.5">
                     Recommended: Square photo under 2MB.
                   </p>
                 </div>
@@ -380,9 +380,9 @@ export default function InfluencerProfilePage() {
               socials.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between p-3.5 rounded-lg border border-surface-border bg-surface-subtle"
+                  className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-lg border border-surface-border bg-surface-subtle"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">
                       {s.platform}
                     </span>
@@ -390,7 +390,7 @@ export default function InfluencerProfilePage() {
                       href={s.profile_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-semibold text-ink-primary hover:text-brand-600 inline-flex items-center gap-1"
+                      className="text-xs font-semibold text-ink-primary hover:text-brand-600 min-w-0 break-all inline-flex items-center gap-1"
                     >
                       {s.profile_url}
                       <ExternalLink className="w-3 h-3" />
@@ -423,7 +423,7 @@ export default function InfluencerProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                <label className="block text-[12px] font-semibold text-ink-muted mb-1">
                   Platform
                 </label>
                 <select
@@ -439,7 +439,7 @@ export default function InfluencerProfilePage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                <label className="block text-[12px] font-semibold text-ink-muted mb-1">
                   Profile URL *
                 </label>
                 <input
@@ -453,7 +453,7 @@ export default function InfluencerProfilePage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                <label className="block text-[12px] font-semibold text-ink-muted mb-1">
                   Follower Count
                 </label>
                 <input

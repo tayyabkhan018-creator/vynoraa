@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../services/api';
+import { api, resolveUploadUrl } from '../../services/api';
 import {
   Search,
   MapPin,
@@ -147,7 +147,7 @@ export default function DiscoverInfluencersPage() {
                   <div className="flex items-start gap-4">
                     <div className="w-14 h-14 rounded-full border border-surface-border bg-surface-subtle overflow-hidden flex items-center justify-center flex-shrink-0">
                       {c.avatar_url ? (
-                        <img src={`http://localhost:5000${c.avatar_url}`} alt={c.full_name} className="w-full h-full object-cover" />
+                        <img src={resolveUploadUrl(c.avatar_url)} alt={c.full_name} className="w-full h-full object-cover" />
                       ) : (
                         <span className="font-bold text-brand-600 text-lg">
                           {c.full_name ? c.full_name.charAt(0) : 'C'}
@@ -165,7 +165,7 @@ export default function DiscoverInfluencersPage() {
                         )}
                       </div>
                       <span className="text-xs text-ink-muted block">@{c.username}</span>
-                      <div className="mt-1 flex items-center gap-1 text-[11px] text-ink-secondary">
+                      <div className="mt-1 flex items-center gap-1 text-[12px] text-ink-secondary">
                         <MapPin className="w-3 h-3 text-ink-muted" />
                         <span>{c.city}</span>
                       </div>
@@ -189,7 +189,7 @@ export default function DiscoverInfluencersPage() {
 
                   {/* Social Accounts */}
                   <div className="mt-4 pt-3 border-t border-surface-border space-y-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-faint block">
+                    <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-faint block">
                       Connected Channels
                     </span>
                     {c.socials && c.socials.length > 0 ? (
@@ -200,7 +200,7 @@ export default function DiscoverInfluencersPage() {
                             href={s.profile_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-surface-subtle hover:bg-surface-border text-ink-secondary rounded border border-surface-border transition-colors"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-medium bg-surface-subtle hover:bg-surface-border text-ink-secondary rounded border border-surface-border transition-colors"
                           >
                             <span className="capitalize">{s.platform}</span>
                             <span className="text-ink-muted">({(Number(s.follower_count) || 0).toLocaleString()})</span>
@@ -209,7 +209,7 @@ export default function DiscoverInfluencersPage() {
                         ))}
                       </div>
                     ) : (
-                      <span className="text-[11px] text-ink-faint italic">No socials linked</span>
+                      <span className="text-[12px] text-ink-faint italic">No socials linked</span>
                     )}
                   </div>
                 </div>

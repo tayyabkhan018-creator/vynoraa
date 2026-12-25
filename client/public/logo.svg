@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" width="200" height="48" fill="none">
-  <rect x="4" y="8" width="32" height="32" rx="8" fill="#4f46e5" />
-  <path d="M12 16L20 30L28 16H24.5L20 24L15.5 16H12Z" fill="#ffffff" />
-  <text x="46" y="32" fill="#0f172a" font-family="'Plus Jakarta Sans', sans-serif" font-size="24" font-weight="800" letter-spacing="-0.03em">VYNORA</text>
+  <rect x="4" y="8" width="32" height="32" rx="8" fill="#2b2350" />
+  <path d="M12 16L20 30L28 16H24.5L20 24L15.5 16H12Z" fill="#f7c948" />
+  <text x="46" y="32" fill="#2b2350" font-family="'Plus Jakarta Sans', sans-serif" font-size="24" font-weight="800" letter-spacing="-0.03em">VYNORA</text>
 </svg>

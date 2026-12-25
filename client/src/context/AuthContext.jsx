@@ -44,6 +44,13 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Resolves to { user } when signed in, or { next, email, name } when more details are needed first
+  const loginWithGoogle = async (credential, password) => {
+    const res = await api.post('/auth/google', { credential, password });
+    if (res.data.user) setUser(res.data.user);
+    return res.data;
+  };
+
   const register = async (payload) => {
     setError(null);
     try {
@@ -70,7 +77,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, login, register, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, error, login, loginWithGoogle, register, logout, checkAuth }}>
       {children}
     </AuthContext.Provider>
   );

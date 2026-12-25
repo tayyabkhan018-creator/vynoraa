@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import ContractPayment from '../../components/common/ContractPayment';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -30,6 +31,7 @@ import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
+import { API_BASE_URL, resolveUploadUrl } from '../../services/api';
 
 export default function CollaborationDetailPage() {
   const { id } = useParams();
@@ -68,6 +70,7 @@ export default function CollaborationDetailPage() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   useEffect(() => {
     fetchCollaboration();
@@ -86,7 +89,7 @@ export default function CollaborationDetailPage() {
   const fetchThreadMessages = async (showLoading = false) => {
     if (showLoading) setLoadingMessages(true);
     try {
-      const res = await fetch(`/api/v1/messages/collaboration/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/messages/collaboration/${id}`, {
         credentials: 'include',
       });
       const json = await res.json();
@@ -105,11 +108,11 @@ export default function CollaborationDetailPage() {
     if (!chatInput.trim() || sendingChat) return;
 
     const text = chatInput.trim();
-    setChatInput('');
+    setChatError('');
     setSendingChat(true);
 
     try {
-      const res = await fetch(`/api/v1/messages/collaboration/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/messages/collaboration/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -118,11 +121,12 @@ export default function CollaborationDetailPage() {
       const json = await res.json();
       if (res.ok && json.status === 'success') {
         setThreadMessages((prev) => [...prev, json.data]);
+        setChatInput('');
       } else {
-        alert(json.message || 'Failed to send message');
+        setChatError(`Not sent. ${json.message || 'Please try again.'}`);
       }
-    } catch (err) {
-      alert('Network error while sending message');
+    } catch {
+      setChatError('Not sent. Check your connection and try again.');
     } finally {
       setSendingChat(false);
     }
@@ -132,7 +136,7 @@ export default function CollaborationDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/collaborations/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/collaborations/${id}`, {
         credentials: 'include',
       });
       const json = await res.json();
@@ -165,7 +169,7 @@ export default function CollaborationDetailPage() {
     formData.append('image', file);
 
     try {
-      const res = await fetch('/api/v1/uploads/image', {
+      const res = await fetch(`${API_BASE_URL}/uploads/image`, {
         method: 'POST',
         credentials: 'include',
         body: formData,
@@ -196,7 +200,7 @@ export default function CollaborationDetailPage() {
     setSubmitSuccess(null);
 
     try {
-      const res = await fetch(`/api/v1/collaborations/${id}/deliverables`, {
+      const res = await fetch(`${API_BASE_URL}/collaborations/${id}/deliverables`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -231,7 +235,7 @@ export default function CollaborationDetailPage() {
     setReviewError(null);
 
     try {
-      const res = await fetch(`/api/v1/collaborations/${id}/review`, {
+      const res = await fetch(`${API_BASE_URL}/collaborations/${id}/review`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -268,7 +272,7 @@ export default function CollaborationDetailPage() {
     setReviewError(null);
 
     try {
-      const res = await fetch(`/api/v1/collaborations/${id}/review`, {
+      const res = await fetch(`${API_BASE_URL}/collaborations/${id}/review`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -345,7 +349,10 @@ export default function CollaborationDetailPage() {
     collaboration.status === 'completed' ||
     collaboration.deliverables?.length > 0;
   const isStep3Done = collaboration.status === 'completed';
-  const isStep4Done = collaboration.status === 'completed';
+  const isPayoutPending = collaboration.payout_status === 'pending';
+  const isStep4Done = collaboration.status === 'completed' && !isPayoutPending;
+  const isDepositMissing =
+    collaboration.status === 'in_progress' && ['unpaid', 'pending', 'failed'].includes(collaboration.deposit_status);
 
   return (
     <div className="min-h-screen bg-surface-ground flex flex-col text-ink-primary">
@@ -356,11 +363,11 @@ export default function CollaborationDetailPage() {
         <div className="flex items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
             <Link
-              to={isBusiness ? '/business/collaborations' : '/influencer/collaborations'}
+              to={user?.role === 'admin' ? '/admin/dashboard' : isBusiness ? '/business/collaborations' : '/influencer/collaborations'}
               className="inline-flex items-center gap-1.5 hover:text-ink-primary transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Back to {isBusiness ? 'Business Collaborations' : 'My Gigs'}
+              Back to {user?.role === 'admin' ? 'Admin Dashboard' : isBusiness ? 'Business Collaborations' : 'My Gigs'}
             </Link>
             <span>/</span>
             <span className="text-ink-primary">Contract #{collaboration.id}</span>
@@ -381,7 +388,7 @@ export default function CollaborationDetailPage() {
               </div>
               <div>
                 <div className="text-xs font-bold text-ink-primary">1. Contract Active</div>
-                <div className="text-[11px] text-ink-secondary mt-0.5">Agreement locked</div>
+                <div className="text-[12px] text-ink-secondary mt-0.5">Agreement locked</div>
               </div>
             </div>
 
@@ -398,7 +405,7 @@ export default function CollaborationDetailPage() {
               </div>
               <div>
                 <div className="text-xs font-bold text-ink-primary">2. Deliverable Proof</div>
-                <div className="text-[11px] text-ink-secondary mt-0.5">
+                <div className="text-[12px] text-ink-secondary mt-0.5">
                   {collaboration.deliverables?.length > 0
                     ? `${collaboration.deliverables.length} submitted`
                     : 'Awaiting submission'}
@@ -413,7 +420,7 @@ export default function CollaborationDetailPage() {
                   isStep3Done
                     ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
                     : collaboration.status === 'submitted'
-                    ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30 animate-pulse'
+                    ? 'bg-amber-100 text-amber-700 border border-amber-500/30 animate-pulse'
                     : collaboration.status === 'revision_requested'
                     ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
                     : 'bg-surface-ground text-ink-muted border border-surface-border'
@@ -429,7 +436,7 @@ export default function CollaborationDetailPage() {
               </div>
               <div>
                 <div className="text-xs font-bold text-ink-primary">3. Brand Review</div>
-                <div className="text-[11px] text-ink-secondary mt-0.5">
+                <div className="text-[12px] text-ink-secondary mt-0.5">
                   {collaboration.status === 'submitted'
                     ? 'Review in progress'
                     : collaboration.status === 'revision_requested'
@@ -454,13 +461,21 @@ export default function CollaborationDetailPage() {
               </div>
               <div>
                 <div className="text-xs font-bold text-ink-primary">4. Completed</div>
-                <div className="text-[11px] text-ink-secondary mt-0.5">
-                  {isStep4Done ? 'Payout Released' : 'Escrow locked'}
+                <div className="text-[12px] text-ink-secondary mt-0.5">
+                  {isPayoutPending
+                    ? 'Payout on its way'
+                    : isStep4Done
+                    ? 'Payout sent'
+                    : isDepositMissing
+                    ? 'Waiting for the deposit'
+                    : 'Deposit held'}
                 </div>
               </div>
             </div>
           </div>
         </div>
+
+        <ContractPayment contract={collaboration} role={user?.role} onChange={fetchCollaboration} />
 
         {/* 2-Column Main Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -475,7 +490,7 @@ export default function CollaborationDetailPage() {
                     collaboration.status === 'completed'
                       ? 'bg-emerald-500/10 text-emerald-500'
                       : collaboration.status === 'submitted'
-                      ? 'bg-amber-500/10 text-amber-500'
+                      ? 'bg-amber-50 text-amber-700'
                       : collaboration.status === 'revision_requested'
                       ? 'bg-rose-500/10 text-rose-500'
                       : 'bg-blue-500/10 text-blue-500'
@@ -487,7 +502,7 @@ export default function CollaborationDetailPage() {
 
               <div className="space-y-3 text-xs">
                 <div>
-                  <span className="text-ink-muted text-[11px] block">Agreed Compensation</span>
+                  <span className="text-ink-muted text-[12px] block">Agreed Compensation</span>
                   <span className="text-xl font-bold text-brand-600">
                     ₨ {Number(collaboration.agreed_rate).toLocaleString()} PKR
                   </span>
@@ -527,7 +542,7 @@ export default function CollaborationDetailPage() {
 
               {collaboration.deliverable_summary && (
                 <div className="mt-3 p-3 bg-surface-ground rounded-lg border border-surface-border">
-                  <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                  <span className="text-[12px] font-bold text-ink-muted uppercase block mb-1">
                     Required Deliverables
                   </span>
                   <p className="text-xs font-medium text-ink-primary">
@@ -546,6 +561,24 @@ export default function CollaborationDetailPage() {
                 </Link>
               </div>
             </div>
+
+            {/* Only admins receive contact details */}
+            {user?.role === 'admin' && (
+              <div className="bg-surface-panel border border-surface-border rounded-xl p-5 shadow-sm text-sm">
+                <h3 className="font-bold text-ink-primary">Contact details</h3>
+                <p className="text-xs text-ink-muted mb-3">Only admins can see these.</p>
+                {[
+                  [collaboration.company_name, collaboration.business_email, collaboration.business_phone],
+                  [collaboration.influencer_name, collaboration.influencer_email, collaboration.influencer_phone],
+                ].map(([name, email, phone]) => (
+                  <div key={email} className="pt-3 mt-3 border-t border-surface-border text-ink-secondary break-words">
+                    <p className="font-semibold text-ink-primary">{name}</p>
+                    <p>{email}</p>
+                    <p>{phone || 'No phone number'}</p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Counterparty Profile Card */}
             <div className="bg-surface-panel border border-surface-border rounded-xl p-5 shadow-sm">
@@ -587,16 +620,16 @@ export default function CollaborationDetailPage() {
                   {/* Connected Socials */}
                   {collaboration.socials?.length > 0 && (
                     <div className="pt-3 border-t border-surface-border space-y-1.5">
-                      <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                      <span className="text-[12px] font-bold text-ink-muted uppercase block mb-1">
                         Audience Reach
                       </span>
                       {collaboration.socials.map((soc, idx) => (
                         <div key={idx} className="flex items-center justify-between text-xs">
                           <span className="capitalize text-ink-muted flex items-center gap-1">
                             {soc.platform === 'instagram' ? (
-                              <Share2 className="w-3.5 h-3.5 text-pink-500" />
+                              <Share2 className="w-3.5 h-3.5 text-rose-600" />
                             ) : soc.platform === 'youtube' ? (
-                              <Video className="w-3.5 h-3.5 text-red-500" />
+                              <Video className="w-3.5 h-3.5 text-rose-600" />
                             ) : (
                               <Globe className="w-3.5 h-3.5 text-ink-muted" />
                             )}
@@ -609,18 +642,6 @@ export default function CollaborationDetailPage() {
                       ))}
                     </div>
                   )}
-
-                  <div className="mt-4 pt-3 border-t border-surface-border">
-                    <span className="text-[10px] text-ink-muted block">Direct Contact</span>
-                    <span className="text-xs text-ink-primary font-medium block">
-                      {collaboration.influencer_email}
-                    </span>
-                    {collaboration.influencer_phone && (
-                      <span className="text-xs text-ink-secondary block">
-                        {collaboration.influencer_phone}
-                      </span>
-                    )}
-                  </div>
                 </div>
               ) : (
                 // Business details for Influencer
@@ -629,7 +650,7 @@ export default function CollaborationDetailPage() {
                     <div className="w-12 h-12 rounded-lg bg-surface-ground border border-surface-border flex items-center justify-center font-bold text-sm text-brand-700 overflow-hidden">
                       {collaboration.business_logo_url ? (
                         <img
-                          src={collaboration.business_logo_url}
+                          src={resolveUploadUrl(collaboration.business_logo_url)}
                           alt={collaboration.company_name}
                           className="w-full h-full object-cover"
                         />
@@ -654,12 +675,9 @@ export default function CollaborationDetailPage() {
                   )}
 
                   <div className="pt-3 border-t border-surface-border space-y-1">
-                    <span className="text-[10px] text-ink-muted block">Contact Person</span>
+                    <span className="text-[12px] text-ink-muted block">Contact Person</span>
                     <span className="text-xs font-semibold text-ink-primary block">
                       {collaboration.contact_person || 'Brand Representative'}
-                    </span>
-                    <span className="text-xs text-ink-secondary block">
-                      {collaboration.business_email}
                     </span>
                     {collaboration.business_website && (
                       <a
@@ -706,7 +724,7 @@ export default function CollaborationDetailPage() {
                   Deliverables & Review
                   {collaboration.deliverables?.length > 0 && (
                     <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      className={`px-1.5 py-0.2 rounded-full text-[12px] ${
                         activeTab === 'deliverables'
                           ? 'bg-surface-ground text-ink-primary'
                           : 'bg-surface-border text-ink-muted'
@@ -758,7 +776,7 @@ export default function CollaborationDetailPage() {
                       "{latestDeliverable?.business_feedback || 'Please update your deliverable according to the campaign specifications.'}"
                     </p>
                     {isInfluencer && (
-                      <p className="text-[11px] text-ink-secondary mt-2">
+                      <p className="text-[12px] text-ink-secondary mt-2">
                         Please make the requested adjustments and submit the revised deliverable link below.
                       </p>
                     )}
@@ -781,7 +799,7 @@ export default function CollaborationDetailPage() {
                     <strong className="text-ink-primary">
                       ₨ {Number(collaboration.agreed_rate).toLocaleString()} PKR
                     </strong>{' '}
-                    has been settled.
+                    {isPayoutPending ? 'is being sent to the creator by VYNORA.' : 'has been settled.'}
                   </p>
                 </div>
               </div>
@@ -789,6 +807,7 @@ export default function CollaborationDetailPage() {
 
             {/* INFLUENCER VIEW: Submit Proof Console */}
             {isInfluencer &&
+              !isDepositMissing &&
               (collaboration.status === 'in_progress' || collaboration.status === 'revision_requested') && (
                 <div className="bg-surface-panel border border-surface-border rounded-2xl p-6 shadow-sm">
                   <div className="flex items-center gap-2.5 mb-4">
@@ -832,7 +851,7 @@ export default function CollaborationDetailPage() {
                         onChange={(e) => setSubmissionUrl(e.target.value)}
                         className="w-full bg-surface-ground border border-surface-border rounded-lg px-3 py-2 text-xs text-ink-primary focus:outline-none focus:border-brand-500"
                       />
-                      <span className="text-[11px] text-ink-muted mt-1 block">
+                      <span className="text-[12px] text-ink-muted mt-1 block">
                         Must be a public link to the sponsored Reel, TikTok, YouTube video, or post.
                       </span>
                     </div>
@@ -857,7 +876,7 @@ export default function CollaborationDetailPage() {
                       {proofImageUrl && (
                         <div className="mt-2 flex items-center gap-2 p-2 bg-surface-ground rounded-lg border border-surface-border w-fit">
                           <img
-                            src={proofImageUrl}
+                            src={resolveUploadUrl(proofImageUrl)}
                             alt="Proof Preview"
                             className="w-12 h-12 rounded object-cover"
                           />
@@ -916,7 +935,7 @@ export default function CollaborationDetailPage() {
                 {/* Live Link Button */}
                 <div className="p-3 bg-surface-ground rounded-xl border border-surface-border flex items-center justify-between gap-3 mb-4">
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold text-ink-muted uppercase block">
+                    <span className="text-[12px] font-bold text-ink-muted uppercase block">
                       Published Content Link
                     </span>
                     <a
@@ -943,7 +962,7 @@ export default function CollaborationDetailPage() {
                 {/* Creator Notes */}
                 {latestDeliverable.notes && (
                   <div className="p-3 bg-surface-ground rounded-xl border border-surface-border mb-4">
-                    <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                    <span className="text-[12px] font-bold text-ink-muted uppercase block mb-1">
                       Creator's Submission Remarks
                     </span>
                     <p className="text-xs text-ink-primary font-medium italic">
@@ -955,16 +974,16 @@ export default function CollaborationDetailPage() {
                 {/* Proof Image */}
                 {latestDeliverable.proof_image_url && (
                   <div className="mb-6">
-                    <span className="text-[10px] font-bold text-ink-muted uppercase block mb-2">
+                    <span className="text-[12px] font-bold text-ink-muted uppercase block mb-2">
                       Proof Screenshot / Insights
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPreviewImage(latestDeliverable.proof_image_url)}
+                      onClick={() => setPreviewImage(resolveUploadUrl(latestDeliverable.proof_image_url))}
                       className="group relative rounded-xl overflow-hidden border border-surface-border max-w-sm block text-left"
                     >
                       <img
-                        src={latestDeliverable.proof_image_url}
+                        src={resolveUploadUrl(latestDeliverable.proof_image_url)}
                         alt="Proof"
                         className="w-full h-44 object-cover group-hover:scale-105 transition-transform"
                       />
@@ -1019,13 +1038,13 @@ export default function CollaborationDetailPage() {
                 </p>
 
                 <div className="p-3 bg-surface-ground rounded-xl border border-surface-border">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between gap-3 text-xs">
                     <span className="text-ink-muted">Submitted URL:</span>
                     <a
                       href={latestDeliverable.submission_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-semibold text-brand-600 hover:underline flex items-center gap-1"
+                      className="min-w-0 break-all font-semibold text-brand-600 hover:underline flex items-center gap-1"
                     >
                       {latestDeliverable.submission_url}
                       <ExternalLink className="w-3 h-3" />
@@ -1060,22 +1079,22 @@ export default function CollaborationDetailPage() {
                       key={deliv.id}
                       className="p-4 bg-surface-ground rounded-xl border border-surface-border space-y-3"
                     >
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center justify-between gap-3 text-xs">
                         <span className="font-bold text-ink-primary">
                           Submission Round #{index + 1}
                         </span>
-                        <span className="text-ink-muted text-[11px]">
+                        <span className="text-ink-muted text-[12px]">
                           {new Date(deliv.submitted_at).toLocaleString()}
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs bg-surface-panel p-2.5 rounded-lg border border-surface-border">
-                        <span className="text-ink-muted text-[11px]">Content Link:</span>
+                      <div className="flex items-center justify-between gap-3 text-xs bg-surface-panel p-2.5 rounded-lg border border-surface-border">
+                        <span className="text-ink-muted text-[12px]">Content Link:</span>
                         <a
                           href={deliv.submission_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-semibold text-brand-600 hover:underline flex items-center gap-1 truncate max-w-xs"
+                          className="min-w-0 break-all font-semibold text-brand-600 hover:underline flex items-center gap-1"
                         >
                           {deliv.submission_url}
                           <ExternalLink className="w-3 h-3" />
@@ -1084,7 +1103,7 @@ export default function CollaborationDetailPage() {
 
                       {deliv.notes && (
                         <p className="text-xs text-ink-secondary bg-surface-panel p-2.5 rounded-lg border border-surface-border">
-                          <strong className="text-ink-primary block text-[10px] uppercase">
+                          <strong className="text-ink-primary block text-[12px] uppercase">
                             Creator Remarks:
                           </strong>
                           {deliv.notes}
@@ -1095,7 +1114,7 @@ export default function CollaborationDetailPage() {
                         <div>
                           <button
                             type="button"
-                            onClick={() => setPreviewImage(deliv.proof_image_url)}
+                            onClick={() => setPreviewImage(resolveUploadUrl(deliv.proof_image_url))}
                             className="text-xs text-brand-600 hover:underline flex items-center gap-1 font-semibold"
                           >
                             View Attached Screenshot ↗
@@ -1105,14 +1124,14 @@ export default function CollaborationDetailPage() {
 
                       {deliv.business_feedback && (
                         <div className="p-3 bg-surface-panel rounded-lg border-l-2 border-brand-500 text-xs">
-                          <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                          <span className="text-[12px] font-bold text-ink-muted uppercase block mb-1">
                             Brand Review Feedback
                           </span>
                           <p className="text-ink-primary font-medium">
                             "{deliv.business_feedback}"
                           </p>
                           {deliv.reviewed_at && (
-                            <span className="text-[10px] text-ink-muted block mt-1">
+                            <span className="text-[12px] text-ink-muted block mt-1">
                               Reviewed on {new Date(deliv.reviewed_at).toLocaleString()}
                             </span>
                           )}
@@ -1135,7 +1154,7 @@ export default function CollaborationDetailPage() {
                   Conversation with {isBusiness ? collaboration.influencer_name : collaboration.company_name}
                 </span>
               </div>
-              <span className="text-[11px] text-ink-muted">
+              <span className="text-[12px] text-ink-muted">
                 {threadMessages.length} message(s)
               </span>
             </div>
@@ -1151,7 +1170,7 @@ export default function CollaborationDetailPage() {
                 <div className="flex flex-col items-center justify-center h-full text-center p-6 text-ink-muted">
                   <MessageSquare className="w-8 h-8 mb-2 opacity-30 text-brand-600" />
                   <p className="text-xs font-bold text-ink-primary">No messages yet</p>
-                  <p className="text-[11px] text-ink-secondary mt-0.5 max-w-xs">
+                  <p className="text-[12px] text-ink-secondary mt-0.5 max-w-xs">
                     Start the conversation directly with your partner regarding this contract.
                   </p>
                 </div>
@@ -1171,7 +1190,7 @@ export default function CollaborationDetailPage() {
                         }`}
                       >
                         {!isMe && (
-                          <span className="block text-[10px] font-bold text-brand-600 mb-0.5">
+                          <span className="block text-[12px] font-bold text-brand-600 mb-0.5">
                             {msg.sender_name}
                           </span>
                         )}
@@ -1180,7 +1199,7 @@ export default function CollaborationDetailPage() {
                         </p>
                       </div>
                       <div
-                        className={`flex items-center gap-1 mt-1 text-[10px] text-ink-muted px-1 ${
+                        className={`flex items-center gap-1 mt-1 text-[12px] text-ink-muted px-1 ${
                           isMe ? 'flex-row-reverse' : ''
                         }`}
                       >
@@ -1205,6 +1224,18 @@ export default function CollaborationDetailPage() {
                 })
               )}
             </div>
+
+            {chatError ? (
+              <p role="alert" className="px-4 pt-3 text-sm text-rose-700">
+                {chatError}
+              </p>
+            ) : (
+              user?.role !== 'admin' && (
+                <p className="px-4 pt-3 text-xs text-ink-muted">
+                  Keep contact on VYNORA. Messages with phone numbers or emails are blocked and reported to the admins.
+                </p>
+              )
+            )}
 
             {/* Message input */}
             <form
@@ -1245,7 +1276,7 @@ export default function CollaborationDetailPage() {
               Approve Deliverable & Finalize Contract?
             </h3>
             <p className="text-xs text-ink-secondary mt-1">
-              Approving confirms that the creator fulfilled all campaign requirements. This marks the collaboration as completed and authorizes simulated escrow release of{' '}
+              Approving confirms that the creator fulfilled all campaign requirements. This marks the collaboration as completed and lets VYNORA pay the creator{' '}
               <strong className="text-ink-primary">
                 ₨ {Number(collaboration.agreed_rate).toLocaleString()} PKR
               </strong>.

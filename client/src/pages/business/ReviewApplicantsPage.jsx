@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { api } from '../../services/api';
+import { api, resolveUploadUrl } from '../../services/api';
 import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
 import Card from '../../components/common/Card';
@@ -64,7 +64,7 @@ export default function ReviewApplicantsPage() {
       if (res.status === 'success') {
         setFeedbackMsg({
           type: 'success',
-          text: 'Proposal accepted! A new collaboration has been launched.',
+          text: res.message,
         });
         await loadData();
       }
@@ -154,7 +154,7 @@ export default function ReviewApplicantsPage() {
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : campaign.status === 'in_progress'
                         ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                        : 'bg-zinc-100 text-zinc-700'
+                        : 'bg-surface-subtle text-ink-secondary'
                     }`}
                   >
                     {campaign.status.replace('_', ' ')}
@@ -171,14 +171,14 @@ export default function ReviewApplicantsPage() {
               {/* Capacity Lock Meter */}
               <div className="bg-surface-subtle p-4 rounded-xl border border-surface-border w-full md:w-72 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-ink-muted uppercase tracking-wider text-[10px]">
+                  <span className="font-semibold text-ink-muted uppercase tracking-wider text-[12px]">
                     Creator Slots Filled
                   </span>
                   <span className="font-bold text-ink-primary font-mono">
                     {campaign.accepted_influencers} / {campaign.required_influencers}
                   </span>
                 </div>
-                <div className="w-full bg-zinc-200 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-surface-border rounded-full h-2 overflow-hidden">
                   <div
                     className={`h-2 rounded-full transition-all duration-500 ${
                       isCapacityReached ? 'bg-brand-600' : 'bg-emerald-500'
@@ -192,12 +192,12 @@ export default function ReviewApplicantsPage() {
                   />
                 </div>
                 {isCapacityReached ? (
-                  <span className="text-[11px] font-semibold text-brand-700 flex items-center gap-1">
+                  <span className="text-[12px] font-semibold text-brand-700 flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Full Capacity &bull; In Progress
                   </span>
                 ) : (
-                  <span className="text-[11px] text-ink-muted">
+                  <span className="text-[12px] text-ink-muted">
                     {campaign.required_influencers - campaign.accepted_influencers} open spot(s) remaining
                   </span>
                 )}
@@ -235,7 +235,7 @@ export default function ReviewApplicantsPage() {
             }`}
           >
             All Proposals
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-white/20">
               {applications.length}
             </span>
           </button>
@@ -249,7 +249,7 @@ export default function ReviewApplicantsPage() {
             }`}
           >
             Pending Review
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-white/20">
               {pendingCount}
             </span>
           </button>
@@ -263,7 +263,7 @@ export default function ReviewApplicantsPage() {
             }`}
           >
             Accepted
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-white/20">
               {acceptedCount}
             </span>
           </button>
@@ -277,7 +277,7 @@ export default function ReviewApplicantsPage() {
             }`}
           >
             Declined
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20">
+            <span className="text-[12px] px-1.5 py-0.2 rounded-full bg-white/20">
               {rejectedCount}
             </span>
           </button>
@@ -318,11 +318,7 @@ export default function ReviewApplicantsPage() {
                         <div className="w-12 h-12 rounded-full bg-surface-subtle border border-surface-border flex items-center justify-center font-bold text-ink-primary text-base flex-shrink-0 overflow-hidden">
                           {app.avatar_url ? (
                             <img
-                              src={
-                                app.avatar_url.startsWith('http')
-                                  ? app.avatar_url
-                                  : `http://localhost:5000${app.avatar_url}`
-                              }
+                              src={resolveUploadUrl(app.avatar_url)}
                               alt={app.display_name}
                               className="w-full h-full object-cover"
                             />
@@ -337,7 +333,7 @@ export default function ReviewApplicantsPage() {
                               {app.display_name}
                             </h3>
                             {app.is_verified ? (
-                              <Badge variant="brand" className="text-[10px] py-0 px-1.5">
+                              <Badge variant="brand" className="text-[12px] py-0 px-1.5">
                                 Verified
                               </Badge>
                             ) : null}
@@ -359,7 +355,7 @@ export default function ReviewApplicantsPage() {
                           {app.socials.map((s, idx) => (
                             <div
                               key={idx}
-                              className="px-2.5 py-1 rounded-md bg-surface-subtle border border-surface-border text-[11px] font-semibold text-ink-secondary flex items-center gap-1.5 capitalize"
+                              className="px-2.5 py-1 rounded-md bg-surface-subtle border border-surface-border text-[12px] font-semibold text-ink-secondary flex items-center gap-1.5 capitalize"
                             >
                               <Share2 className="w-3 h-3 text-brand-600" />
                               <span>{s.platform}:</span>
@@ -373,7 +369,7 @@ export default function ReviewApplicantsPage() {
 
                       {/* Pitch Message */}
                       <div className="bg-surface-subtle border border-surface-border rounded-lg p-4 space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-ink-muted block">
                           Creator's Pitch
                         </span>
                         <p className="text-xs text-ink-primary leading-relaxed whitespace-pre-line italic">
@@ -381,28 +377,22 @@ export default function ReviewApplicantsPage() {
                         </p>
                       </div>
 
-                      <div className="text-[11px] text-ink-faint flex items-center gap-2">
+                      <div className="text-[12px] text-ink-faint flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5" />
                         <span>Submitted on {new Date(app.created_at).toLocaleDateString()}</span>
-                        {app.influencer_email && (
-                          <>
-                            <span>&bull;</span>
-                            <span>{app.influencer_email}</span>
-                          </>
-                        )}
                       </div>
                     </div>
 
                     {/* Proposal Financials & Actions */}
                     <div className="lg:w-64 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-surface-border pt-4 lg:pt-0 lg:pl-6 space-y-4 flex-shrink-0">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-ink-muted block">
                           Proposed Rate
                         </span>
                         <span className="text-xl font-black text-emerald-600 block mt-0.5">
                           PKR {Number(app.proposed_rate).toLocaleString()}
                         </span>
-                        <span className="text-[11px] text-ink-muted block mt-0.5">
+                        <span className="text-[12px] text-ink-muted block mt-0.5">
                           {Number(app.proposed_rate) === Number(campaign.budget_per_influencer)
                             ? 'Matches campaign budget'
                             : Number(app.proposed_rate) < Number(campaign.budget_per_influencer)
@@ -416,7 +406,7 @@ export default function ReviewApplicantsPage() {
                         {isPending ? (
                           confirmPrompt?.id === app.id && confirmPrompt?.action === 'accept' ? (
                             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 space-y-2">
-                              <span className="text-[11px] font-bold text-emerald-900 block text-center">
+                              <span className="text-[12px] font-bold text-emerald-900 block text-center">
                                 Lock slot & start collaboration?
                               </span>
                               <div className="flex gap-1.5">
@@ -441,7 +431,7 @@ export default function ReviewApplicantsPage() {
                             </div>
                           ) : confirmPrompt?.id === app.id && confirmPrompt?.action === 'reject' ? (
                             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 space-y-2">
-                              <span className="text-[11px] font-bold text-rose-900 block text-center">
+                              <span className="text-[12px] font-bold text-rose-900 block text-center">
                                 Decline this applicant?
                               </span>
                               <div className="flex gap-1.5">
@@ -502,18 +492,18 @@ export default function ReviewApplicantsPage() {
                                 </Button>
                               </Link>
                             ) : (
-                              <span className="text-[11px] text-ink-muted block text-center">
+                              <span className="text-[12px] text-ink-muted block text-center">
                                 Collaboration initialized.
                               </span>
                             )}
                           </div>
                         ) : isRejected ? (
-                          <span className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-600 border border-zinc-200">
+                          <span className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold bg-surface-subtle text-ink-secondary border border-surface-border">
                             <XCircle className="w-3.5 h-3.5" />
                             Proposal Declined
                           </span>
                         ) : (
-                          <span className="w-full inline-flex items-center justify-center py-1.5 px-3 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-600">
+                          <span className="w-full inline-flex items-center justify-center py-1.5 px-3 rounded-lg text-xs font-semibold bg-surface-subtle text-ink-secondary">
                             Withdrawn
                           </span>
                         )}

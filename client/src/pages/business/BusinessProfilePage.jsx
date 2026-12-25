@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
+import { api, resolveUploadUrl } from '../../services/api';
 import {
   Briefcase,
   Building,
@@ -175,7 +175,7 @@ export default function BusinessProfilePage() {
               <div className="flex items-center gap-6">
                 <div className="w-20 h-20 rounded-xl border border-surface-border bg-surface-subtle overflow-hidden flex items-center justify-center flex-shrink-0">
                   {logoUrl ? (
-                    <img src={`http://localhost:5000${logoUrl}`} alt="Brand Logo" className="w-full h-full object-cover" />
+                    <img src={resolveUploadUrl(logoUrl)} alt="Brand Logo" className="w-full h-full object-cover" />
                   ) : (
                     <Building className="w-8 h-8 text-ink-muted" />
                   )}
@@ -193,7 +193,7 @@ export default function BusinessProfilePage() {
                       className="hidden"
                     />
                   </label>
-                  <p className="text-[11px] text-ink-faint mt-1.5">
+                  <p className="text-[12px] text-ink-faint mt-1.5">
                     Recommended: Square PNG, WebP or JPEG under 2MB.
                   </p>
                 </div>

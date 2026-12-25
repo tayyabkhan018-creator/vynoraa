@@ -1,4 +1,24 @@
 const { getPool } = require('../config/db');
+const { cleanWebUrl } = require('../utils/webUrl');
+const { getPaymentAccounts } = require('../utils/paymentAccounts');
+
+// The newest deposit and payout of a contract: 'pending', 'successful', 'failed' or NULL when there is none
+const PAYMENT_STATUS_SQL = `
+         (
+           SELECT p.status FROM payments p
+           WHERE p.collaboration_id = col.id AND p.type = 'escrow_hold' ORDER BY p.id DESC LIMIT 1
+         ) AS deposit_status,
+         (
+           SELECT p.status FROM payments p
+           WHERE p.collaboration_id = col.id AND p.type = 'escrow_release' ORDER BY p.id DESC LIMIT 1
+         ) AS payout_status`;
+
+// A contract without a deposit waits for one, unless payments are a demo
+function withDepositStatus(contract) {
+  const isUnpaid =
+    !contract.deposit_status && contract.status === 'in_progress' && getPaymentAccounts().length > 0;
+  return isUnpaid ? { ...contract, deposit_status: 'unpaid' } : contract;
+}
 
 /**
  * Get all collaborations for the logged-in user (Business or Influencer)
@@ -80,7 +100,8 @@ exports.getCollaborations = async (req, res, next) => {
          ) AS deliverables_count,
          (
            SELECT d.submitted_at FROM deliverables d WHERE d.collaboration_id = col.id ORDER BY d.submitted_at DESC LIMIT 1
-         ) AS last_deliverable_submitted_at
+         ) AS last_deliverable_submitted_at,
+         ${PAYMENT_STATUS_SQL}
        FROM collaborations col
        JOIN campaigns c ON col.campaign_id = c.id
        JOIN business_profiles bp ON col.business_id = bp.id
@@ -100,7 +121,7 @@ exports.getCollaborations = async (req, res, next) => {
 
     return res.status(200).json({
       status: 'success',
-      data: rows,
+      data: rows.map(withDepositStatus),
     });
   } catch (err) {
     next(err);
@@ -156,7 +177,15 @@ exports.getCollaborationById = async (req, res, next) => {
          ip.phone AS influencer_phone,
          ip.is_verified AS influencer_verified,
          iu.email AS influencer_email,
-         ca.pitch_message
+         ca.pitch_message,
+         ${PAYMENT_STATUS_SQL},
+         (
+           col.status NOT IN ('completed', 'cancelled') AND EXISTS (
+             SELECT 1 FROM payments p
+             WHERE p.collaboration_id = col.id AND p.type = 'escrow_hold' AND p.status = 'successful'
+               AND p.proof_screenshot_url IS NOT NULL
+           )
+         ) AS can_refund
        FROM collaborations col
        JOIN campaigns c ON col.campaign_id = c.id
        JOIN business_profiles bp ON col.business_id = bp.id
@@ -190,6 +219,14 @@ exports.getCollaborationById = async (req, res, next) => {
       });
     }
 
+    // Brands and creators must keep their contact on the platform, so only admins get these
+    if (role !== 'admin') {
+      delete collaboration.business_email;
+      delete collaboration.business_phone;
+      delete collaboration.influencer_email;
+      delete collaboration.influencer_phone;
+    }
+
     // Fetch influencer socials
     const [socials] = await pool.query(
       `SELECT platform, profile_url, follower_count
@@ -218,7 +255,7 @@ exports.getCollaborationById = async (req, res, next) => {
     return res.status(200).json({
       status: 'success',
       data: {
-        ...collaboration,
+        ...withDepositStatus(collaboration),
         socials,
         deliverables,
       },
@@ -250,13 +287,12 @@ exports.submitDeliverable = async (req, res, next) => {
       });
     }
 
-    // Ensure valid URL scheme
-    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/i;
-    if (!urlPattern.test(submission_url.trim())) {
+    const cleanUrl = cleanWebUrl(submission_url);
+    if (!cleanUrl) {
       connection.release();
       return res.status(400).json({
         status: 'error',
-        message: 'Please provide a valid URL format starting with http:// or https://',
+        message: 'Paste the full link to the post, starting with https:// and up to 255 characters long',
       });
     }
 
@@ -313,6 +349,22 @@ exports.submitDeliverable = async (req, res, next) => {
       });
     }
 
+    // With real payments the creator starts only after VYNORA has the deposit
+    if (collab.status === 'in_progress' && getPaymentAccounts().length > 0) {
+      const [deposits] = await connection.query(
+        "SELECT id FROM payments WHERE collaboration_id = ? AND type = 'escrow_hold' AND status = 'successful' LIMIT 1",
+        [id]
+      );
+      if (deposits.length === 0) {
+        await connection.rollback();
+        connection.release();
+        return res.status(409).json({
+          status: 'error',
+          message: 'The business has not paid the deposit yet. Wait for it before you start.',
+        });
+      }
+    }
+
     // 3. Insert Deliverable record
     const [insertResult] = await connection.query(
       `INSERT INTO deliverables (
@@ -324,7 +376,7 @@ exports.submitDeliverable = async (req, res, next) => {
        ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)`,
       [
         id,
-        submission_url.trim(),
+        cleanUrl,
         proof_image_url ? proof_image_url.trim() : null,
         notes ? notes.trim() : null,
       ]
@@ -483,7 +535,15 @@ exports.reviewDeliverable = async (req, res, next) => {
         campaignStatus = 'completed';
       }
 
-      // Record simulated escrow release payout to creator
+      // A real deposit has payment proof. Its payout waits until an admin has sent the money to the creator.
+      const [realDeposits] = await connection.query(
+        `SELECT id FROM payments
+         WHERE collaboration_id = ? AND type = 'escrow_hold' AND status = 'successful'
+           AND proof_screenshot_url IS NOT NULL LIMIT 1`,
+        [id]
+      );
+      const isReal = realDeposits.length > 0;
+
       const [collabMeta] = await connection.query(
         `SELECT col.agreed_rate, ip.user_id as creator_user_id
          FROM collaborations col
@@ -506,8 +566,15 @@ exports.reviewDeliverable = async (req, res, next) => {
              status,
              payment_method,
              reference_id
-           ) VALUES (?, ?, ?, 'escrow_release', 'successful', 'Mock JazzCash', ?)`,
-          [creatorUserId, id, agreedRate, refId]
+           ) VALUES (?, ?, ?, 'escrow_release', ?, ?, ?)`,
+          [
+            creatorUserId,
+            id,
+            agreedRate,
+            isReal ? 'pending' : 'successful',
+            isReal ? 'Not chosen yet' : 'Mock JazzCash',
+            refId,
+          ]
         );
       }
 

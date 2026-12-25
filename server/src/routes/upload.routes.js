@@ -2,9 +2,10 @@ const express = require('express');
 const router = express.Router();
 const upload = require('../middleware/upload');
 const { requireAuth } = require('../middleware/auth');
+const { uploadLimit } = require('../middleware/rateLimit');
 
 // Single image upload endpoint
-router.post('/image', requireAuth, (req, res) => {
+router.post('/image', requireAuth, uploadLimit, (req, res) => {
   upload.single('image')(req, res, (err) => {
     if (err) {
       return res.status(400).json({

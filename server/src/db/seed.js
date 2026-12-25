@@ -1,7 +1,15 @@
 const bcrypt = require('bcryptjs');
-const { getPool, initDbConnection } = require('../config/db');
+const { getPool, initDbConnection, dbConfig } = require('../config/db');
+const { isLiveSite } = require('../config/environment');
+const { ensureBusinessPlan } = require('./businessPlan');
 
 async function seedDatabase() {
+  // The sample accounts have passwords that are public in the repository
+  if (isLiveSite() || !['localhost', '127.0.0.1', '::1'].includes(dbConfig.host)) {
+    console.error('[Seed] Stopped: sample data is only for a local database. Use "npm run db:setup" on a live site.');
+    process.exit(1);
+  }
+
   console.log('[Seed] Starting complete VYNORA database demo seeding...');
   await initDbConnection();
   const pool = getPool();
@@ -10,19 +18,17 @@ async function seedDatabase() {
   try {
     await connection.beginTransaction();
 
-    // 1. Seed Subscription Plans
-    console.log('[Seed] Seeding subscription plans...');
-    await connection.query(`
-      INSERT INTO subscription_plans (name, price_monthly, max_active_campaigns, perks_json)
-      VALUES 
-        ('Starter', 0.00, 2, '["Up to 2 active campaigns", "Standard creator discovery", "Community support"]'),
-        ('Growth', 4500.00, 10, '["Up to 10 active campaigns", "Priority creator matching", "Verified business badge", "Detailed campaign insights"]'),
-        ('Scale', 9500.00, 50, '["Unlimited active campaigns", "Dedicated account manager", "Custom contracts", "Top placement in discovery"]')
-      ON DUPLICATE KEY UPDATE 
-        price_monthly=VALUES(price_monthly), 
-        max_active_campaigns=VALUES(max_active_campaigns),
-        perks_json=VALUES(perks_json);
-    `);
+    // 1. Seed Subscription Plan: single monthly business registration (PKR 3,000 / month)
+    console.log('[Seed] Seeding business registration plan...');
+    await ensureBusinessPlan(connection);
+
+    // Remove the old Starter/Growth/Scale tiers (move any subscriptions onto the new plan first)
+    const [[businessPlan]] = await connection.query("SELECT id FROM subscription_plans WHERE name = 'Business Monthly'");
+    await connection.query(
+      "UPDATE business_subscriptions SET plan_id = ? WHERE plan_id IN (SELECT id FROM subscription_plans WHERE name IN ('Starter','Growth','Scale'))",
+      [businessPlan.id]
+    );
+    await connection.query("DELETE FROM subscription_plans WHERE name IN ('Starter','Growth','Scale')");
 
     // 2. Hash default passwords
     const adminPass = bcrypt.hashSync('Admin@1234', 10);
@@ -55,10 +61,14 @@ async function seedDatabase() {
 
     const [[bizProfile]] = await connection.query('SELECT id FROM business_profiles WHERE user_id = ?', [bizUserId]);
 
-    // 5. Seed Business Active Subscription (Growth Plan)
-    console.log('[Seed] Seeding active Growth subscription for business...');
-    const [[growthPlan]] = await connection.query('SELECT id FROM subscription_plans WHERE name = "Growth"');
+    // 5. Seed Business Active Subscription (paid registration, 30 days)
+    console.log('[Seed] Seeding active monthly subscription for business...');
+    const growthPlan = businessPlan;
     if (growthPlan) {
+      await connection.query(
+        "UPDATE business_subscriptions SET status = 'cancelled' WHERE business_id = ? AND status = 'active'",
+        [bizProfile.id]
+      );
       await connection.query(`
         INSERT INTO business_subscriptions (business_id, plan_id, status, starts_at, expires_at)
         VALUES (?, ?, 'active', NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY))
@@ -351,7 +361,7 @@ async function seedDatabase() {
     await connection.query(`
       INSERT INTO payments (user_id, collaboration_id, amount, type, status, payment_method, reference_id, created_at)
       VALUES
-        (?, NULL, 4500.00, 'subscription_fee', 'successful', 'JazzCash', 'TXN-JC-261024-10291', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+        (?, NULL, 3000.00, 'subscription_fee', 'successful', 'JazzCash', 'TXN-JC-261024-10291', DATE_SUB(NOW(), INTERVAL 15 DAY)),
         (?, ?, 18000.00, 'escrow_hold', 'successful', 'JazzCash', 'TXN-JC-261024-81923', DATE_SUB(NOW(), INTERVAL 5 DAY)),
         (?, ?, 18000.00, 'escrow_hold', 'successful', 'EasyPaisa', 'TXN-EP-261024-81924', DATE_SUB(NOW(), INTERVAL 3 DAY)),
         (?, ?, 22000.00, 'escrow_hold', 'successful', 'JazzCash', 'TXN-JC-261024-71239', DATE_SUB(NOW(), INTERVAL 7 DAY)),
@@ -364,7 +374,7 @@ async function seedDatabase() {
     await connection.query(`
       INSERT INTO admin_audit_logs (admin_id, action, target_id, details, created_at)
       VALUES
-        (?, 'SUBSCRIPTION_ACTIVATION', 1, 'Brand Peshawar Heritage Silk activated Growth subscription tier.', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+        (?, 'SUBSCRIPTION_ACTIVATION', 1, 'Brand Peshawar Heritage Silk paid the PKR 3,000 monthly business registration.', DATE_SUB(NOW(), INTERVAL 15 DAY)),
         (?, 'USER_VERIFICATION', ?, 'Creator Fatima Khan verified upon Khyber identity audit.', DATE_SUB(NOW(), INTERVAL 10 DAY)),
         (?, 'CAMPAIGN_APPROVED', 1, 'Superadmin reviewed Winter Silk campaign for advertising compliance.', DATE_SUB(NOW(), INTERVAL 8 DAY))
       ON DUPLICATE KEY UPDATE action=VALUES(action);

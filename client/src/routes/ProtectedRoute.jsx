@@ -1,6 +1,6 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { RefreshCw } from 'lucide-react';
+import { KeyRound, RefreshCw } from 'lucide-react';
 
 export default function ProtectedRoute({ children, allowedRoles }) {
   const { user, loading } = useAuth();
@@ -29,5 +29,33 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  const isMessages = location.pathname === '/messages' || location.pathname.startsWith('/messages/');
+  // Businesses that have not paid can still read and answer messages from the admins
+  const isAdminChat = location.pathname === '/messages' || location.pathname.startsWith('/messages/support/');
+
+  // Businesses must pay the PKR 3,000 monthly registration fee before using the portal
+  if (
+    user.role === 'business' &&
+    !user.subscription_active &&
+    !isAdminChat &&
+    !['/business/billing', '/account/security'].includes(location.pathname)
+  ) {
+    return <Navigate to="/business/billing" replace />;
+  }
+
+  return (
+    <>
+      {children}
+      {/* On the messages page this button would cover the send button */}
+      {location.pathname !== '/account/security' && !isMessages && (
+        <Link
+          to="/account/security"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-ink-primary hover:bg-ink-secondary rounded-full shadow-lg transition-colors"
+        >
+          <KeyRound className="w-4 h-4" />
+          Change Password
+        </Link>
+      )}
+    </>
+  );
 }

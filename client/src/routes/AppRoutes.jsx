@@ -2,6 +2,9 @@ import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
+import AccountSecurityPage from '../pages/auth/AccountSecurityPage';
 import BusinessDashboard from '../pages/business/BusinessDashboard';
 import BusinessProfilePage from '../pages/business/BusinessProfilePage';
 import DiscoverInfluencersPage from '../pages/business/DiscoverInfluencersPage';
@@ -35,6 +38,16 @@ export default function AppRoutes() {
       {/* Authentication */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route
+        path="/account/security"
+        element={
+          <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
+            <AccountSecurityPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Business Portal & Campaign Management */}
       <Route
@@ -165,6 +178,14 @@ export default function AppRoutes() {
       />
       <Route
         path="/messages/:collaborationId"
+        element={
+          <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
+            <MessagesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/messages/support/:supportUserId"
         element={
           <ProtectedRoute allowedRoles={['business', 'influencer', 'admin']}>
             <MessagesPage />

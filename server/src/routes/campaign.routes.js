@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const campaignController = require('../controllers/campaign.controller');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireRole, requireActiveSubscription } = require('../middleware/auth');
+
+const paidBusiness = [requireAuth, requireRole('business'), requireActiveSubscription];
 
 // Public / Influencer browsing routes
 router.get('/', campaignController.listCampaigns);
@@ -14,8 +16,8 @@ router.get('/business/stats', requireAuth, requireRole('business'), campaignCont
 router.get('/:id', campaignController.getCampaignById);
 
 // Business campaign creation & mutations
-router.post('/', requireAuth, requireRole('business'), campaignController.createCampaign);
-router.put('/:id', requireAuth, requireRole('business'), campaignController.updateCampaign);
-router.patch('/:id/status', requireAuth, requireRole('business'), campaignController.updateCampaignStatus);
+router.post('/', paidBusiness, campaignController.createCampaign);
+router.put('/:id', paidBusiness, campaignController.updateCampaign);
+router.patch('/:id/status', paidBusiness, campaignController.updateCampaignStatus);
 
 module.exports = router;

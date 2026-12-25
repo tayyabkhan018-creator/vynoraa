@@ -1,4 +1,5 @@
 const { getPool } = require('../config/db');
+const { getPaymentAccounts } = require('../utils/paymentAccounts');
 
 /**
  * Apply to a campaign (Influencers only)
@@ -290,12 +291,10 @@ exports.getCampaignApplications = async (req, res, next) => {
          ip.niche AS primary_category,
          ip.is_verified,
          ip.bio,
-         u.email AS influencer_email,
          col.id AS collaboration_id,
          col.status AS collaboration_status
        FROM campaign_applications ca
        JOIN influencer_profiles ip ON ca.influencer_id = ip.id
-       JOIN users u ON ip.user_id = u.id
        LEFT JOIN collaborations col ON col.application_id = ca.id
        WHERE ca.campaign_id = ?
        ORDER BY
@@ -428,6 +427,16 @@ exports.acceptApplication = async (req, res, next) => {
       });
     }
 
+    // Admins remove campaigns by cancelling them, so no new contract may start there
+    if (app.campaign_status === 'cancelled') {
+      await connection.rollback();
+      connection.release();
+      return res.status(400).json({
+        status: 'error',
+        message: 'This campaign was cancelled, so its pitches can no longer be accepted',
+      });
+    }
+
     // Capacity & Concurrency check: Ensure open slots exist
     if (app.accepted_influencers >= app.required_influencers) {
       await connection.rollback();
@@ -475,22 +484,25 @@ exports.acceptApplication = async (req, res, next) => {
       ]
     );
 
+    // With real payments the business has to pay the deposit itself, so only the demo records one here
+    const paymentsAreReal = getPaymentAccounts().length > 0;
     const collabId = collabResult.insertId;
     const refId = `TXN-ESC-HOLD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Automatically record simulated escrow hold for collaboration contract
-    await connection.query(
-      `INSERT INTO payments (
-         user_id,
-         collaboration_id,
-         amount,
-         type,
-         status,
-         payment_method,
-         reference_id
-       ) VALUES (?, ?, ?, 'escrow_hold', 'successful', 'Mock JazzCash', ?)`,
-      [req.user.id, collabId, app.proposed_rate, refId]
-    );
+    if (!paymentsAreReal) {
+      await connection.query(
+        `INSERT INTO payments (
+           user_id,
+           collaboration_id,
+           amount,
+           type,
+           status,
+           payment_method,
+           reference_id
+         ) VALUES (?, ?, ?, 'escrow_hold', 'successful', 'Mock JazzCash', ?)`,
+        [req.user.id, collabId, app.proposed_rate, refId]
+      );
+    }
 
     // 7. Commit transaction
     await connection.commit();
@@ -498,8 +510,11 @@ exports.acceptApplication = async (req, res, next) => {
 
     return res.status(200).json({
       status: 'success',
-      message: 'Application accepted! Collaboration initiated successfully.',
+      message: paymentsAreReal
+        ? 'Pitch accepted! Pay the deposit so the creator can start.'
+        : 'Application accepted! Collaboration initiated successfully.',
       data: {
+        depositNeeded: paymentsAreReal,
         applicationId: app.id,
         collaborationId: collabResult.insertId,
         acceptedCount: newAcceptedCount,

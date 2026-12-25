@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import DemoPaymentNotice from '../../components/common/DemoPaymentNotice';
+import PaymentStatus from '../../components/common/PaymentStatus';
 import CheckoutModal from '../../components/common/CheckoutModal';
 import {
   CreditCard,
@@ -20,11 +22,15 @@ import {
   AlertTriangle,
   Receipt,
   Search,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/api\/v1\/?$/, '');
+const resolveUploadUrl = (url) => (url && url.startsWith('/uploads/') ? `${API_ORIGIN}${url}` : url);
+
 export default function SubscriptionBillingPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, checkAuth } = useAuth();
   const navigate = useNavigate();
 
   const [plans, setPlans] = useState([]);
@@ -32,6 +38,7 @@ export default function SubscriptionBillingPage() {
   const [usage, setUsage] = useState(null);
   const [escrowSummary, setEscrowSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [accounts, setAccounts] = useState([]); // empty while payments are a demo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -51,12 +58,15 @@ export default function SubscriptionBillingPage() {
     setLoading(true);
     setError(null);
     try {
-      const [plansRes, currentSubRes, escrowRes, ledgerRes] = await Promise.all([
+      const [plansRes, currentSubRes, escrowRes, ledgerRes, accountsRes] = await Promise.all([
         api.get('/subscriptions/plans'),
         api.get('/subscriptions/current'),
         api.get('/payments/escrow/summary'),
         api.get('/payments/history'),
+        api.get('/payments/accounts'),
       ]);
+
+      setAccounts(accountsRes.data.accounts);
 
       if (plansRes.status === 'success') {
         setPlans(plansRes.data?.plans || []);
@@ -87,9 +97,22 @@ export default function SubscriptionBillingPage() {
     setCheckoutModalOpen(true);
   };
 
-  const handleCheckoutSuccess = () => {
-    loadData();
-  };
+  const isActive = Boolean(currentSub);
+  const paymentsAreReal = accounts.length > 0;
+  const lastPlanPayment = transactions.find((tx) => tx.type === 'subscription_fee');
+  const isWaiting = lastPlanPayment?.status === 'pending';
+
+  // An admin approved the payment after this page was opened, so unlock the rest of the site
+  const needsNewSession = isActive && !user.subscription_active && !checkoutModalOpen;
+  useEffect(() => {
+    if (needsNewSession) checkAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsNewSession]);
+
+  const daysLeft = currentSub?.expires_at
+    ? Math.max(0, Math.ceil((new Date(currentSub.expires_at) - Date.now()) / 86400000))
+    : 0;
+  const registrationPlan = plans[0];
 
   const filteredTransactions = transactions.filter((tx) => {
     if (txFilter === 'all') return true;
@@ -99,18 +122,24 @@ export default function SubscriptionBillingPage() {
   return (
     <div className="min-h-screen bg-surface-ground">
       {/* Top Navbar */}
-      <nav className="bg-surface-panel border-b border-surface-border sticky top-0 z-30 px-6 py-3.5 shadow-sm">
+      <nav className="bg-street-sky sticky top-0 z-30 px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2">
               <img src="/logo.svg" alt="VYNORA" className="h-8 w-auto" />
             </Link>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="hidden sm:inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               Billing & Subscriptions
             </span>
           </div>
 
           <div className="flex items-center gap-3">
+            <Link
+              to="/messages"
+              className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
+            >
+              Messages
+            </Link>
             <Link
               to="/business/dashboard"
               className="text-xs font-semibold text-ink-secondary hover:text-ink-primary transition-colors"
@@ -153,7 +182,7 @@ export default function SubscriptionBillingPage() {
               </h1>
             </div>
             <p className="mt-1 text-sm text-ink-muted">
-              Manage your brand tier, quota limits, and track secure escrow deposits via JazzCash & EasyPaisa.
+              Manage your brand tier, quota limits, and see the deposits for your contracts.
             </p>
           </div>
 
@@ -167,6 +196,24 @@ export default function SubscriptionBillingPage() {
           </button>
         </div>
 
+        {!loading && !paymentsAreReal && <DemoPaymentNotice />}
+
+        {!loading && isWaiting && (
+          <p role="status" className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-ink-primary">
+            <strong>We are checking your payment.</strong> Transaction ID {lastPlanPayment.reference_id}. Your plan starts
+            when an admin approves it. Use Refresh to see the latest status.
+          </p>
+        )}
+        {!loading && lastPlanPayment?.status === 'failed' && (
+          <p role="status" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-ink-primary">
+            <strong>Your last payment was not approved.</strong>{' '}
+            <Link to={`/messages/support/${user.id}`} className="font-semibold text-brand-600 underline">
+              Read the reason from the admins
+            </Link>
+            , then send it again.
+          </p>
+        )}
+
         {error && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -176,6 +223,41 @@ export default function SubscriptionBillingPage() {
             <button onClick={() => setError(null)} className="font-bold text-rose-700">
               Dismiss
             </button>
+          </div>
+        )}
+
+        {/* Registration / renewal status banner */}
+        {!loading && (
+          <div
+            className={`p-5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              isActive
+                ? daysLeft <= 5
+                  ? 'bg-amber-50 border-amber-200'
+                  : 'bg-emerald-50 border-emerald-200'
+                : 'bg-rose-50 border-rose-200'
+            }`}
+          >
+            <div>
+              <span className="block text-sm font-bold text-ink-primary">
+                {isActive
+                  ? `Business subscription active: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`
+                  : 'Activate your business account'}
+              </span>
+              <span className="block text-xs text-ink-secondary mt-0.5">
+                {isActive
+                  ? `Renews at ₨ 3,000 per month. Expires on ${new Date(currentSub.expires_at).toLocaleDateString()}. Renewing early adds 30 days.`
+                  : 'Pay the ₨ 3,000 monthly registration fee to unlock your dashboard, campaigns and creator discovery.'}
+              </span>
+            </div>
+            {registrationPlan && !isWaiting && (
+              <button
+                onClick={() => handleOpenUpgrade(registrationPlan)}
+                className="px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 whitespace-nowrap"
+              >
+                {isActive ? 'Renew for 30 days' : 'Pay ₨ 3,000 & Activate'}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         )}
 
@@ -189,7 +271,7 @@ export default function SubscriptionBillingPage() {
                   Current Plan
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
-                  {currentSub?.name || 'Starter'} Tier
+                  {currentSub?.name || 'No active plan'}
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
@@ -204,7 +286,7 @@ export default function SubscriptionBillingPage() {
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-ink-secondary">Campaign Quota Used</span>
                   <span className="text-ink-primary font-mono">
-                    {usage?.active_campaigns || 0} of {usage?.max_allowed || 2} active
+                    {usage?.active_campaigns || 0} of {usage?.max_allowed || 0} active
                   </span>
                 </div>
                 <div className="h-2.5 w-full bg-surface-subtle rounded-full overflow-hidden border border-surface-border">
@@ -237,12 +319,12 @@ export default function SubscriptionBillingPage() {
                   `${usage?.remaining_quota || 0} spots remaining`
                 )}
               </span>
-              {currentSub?.name !== 'Scale' && (
+              {!isActive && (
                 <a
                   href="#plans"
                   className="font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1"
                 >
-                  Upgrade &rarr;
+                  Activate &rarr;
                 </a>
               )}
             </div>
@@ -265,7 +347,7 @@ export default function SubscriptionBillingPage() {
                 </span>
               </div>
               <p className="mt-2 text-xs text-ink-muted">
-                Funds safely reserved in VYNORA simulated escrow awaiting deliverable verification.
+                Deposits waiting for you to approve the creator's work.
               </p>
             </div>
 
@@ -307,17 +389,17 @@ export default function SubscriptionBillingPage() {
         <div id="plans" className="space-y-4 pt-4">
           <div className="text-center max-w-xl mx-auto mb-6">
             <h2 className="text-xl sm:text-2xl font-extrabold text-ink-primary">
-              Choose the Plan for Your Growth
+              Business Registration Plan
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted mt-1">
-              Unlock higher concurrent campaign capacity and verified business status. Paid with simulated JazzCash & EasyPaisa.
+              One simple monthly fee for full access to VYNORA. {paymentsAreReal ? 'It starts when an admin approves your payment.' : "During the demo you don't pay anything."}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-6 max-w-md mx-auto">
             {plans.map((p) => {
               const isCurrent = currentSub?.plan_id === p.id;
-              const isGrowth = p.name === 'Growth';
+              const isGrowth = false;
 
               return (
                 <div
@@ -331,12 +413,12 @@ export default function SubscriptionBillingPage() {
                   }`}
                 >
                   {isGrowth && !isCurrent && (
-                    <span className="absolute -top-3 right-6 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">
+                    <span className="absolute -top-3 right-6 text-[12px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">
                       Most Popular
                     </span>
                   )}
                   {isCurrent && (
-                    <span className="absolute -top-3 right-6 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-600 text-white shadow-sm">
+                    <span className="absolute -top-3 right-6 text-[12px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-600 text-white shadow-sm">
                       Active Tier
                     </span>
                   )}
@@ -357,11 +439,7 @@ export default function SubscriptionBillingPage() {
                     </div>
 
                     <p className="text-xs text-ink-muted mt-2">
-                      {p.name === 'Starter'
-                        ? 'Ideal for testing micro-influencer campaigns in Peshawar.'
-                        : p.name === 'Growth'
-                        ? 'Scaled outreach across multiple creators in KP & Islamabad.'
-                        : 'Enterprise brands with nationwide multi-platform campaigns.'}
+                      Monthly business registration. Billed every 30 days.
                     </p>
 
                     <ul className="mt-6 space-y-2.5 text-xs text-ink-secondary">
@@ -381,7 +459,7 @@ export default function SubscriptionBillingPage() {
                         disabled
                         className="w-full py-2.5 rounded-xl border border-surface-border bg-surface-subtle text-ink-muted text-xs font-bold cursor-default"
                       >
-                        Current Active Plan
+                        Active (renew from the banner above)
                       </button>
                     ) : (
                       <button
@@ -392,7 +470,7 @@ export default function SubscriptionBillingPage() {
                             : 'bg-brand-600 hover:bg-brand-700 text-white'
                         }`}
                       >
-                        Upgrade to {p.name}
+                        Pay ? {Number(p.price_monthly).toLocaleString()}{paymentsAreReal ? '' : ' (demo)'} & Activate
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     )}
@@ -473,20 +551,21 @@ export default function SubscriptionBillingPage() {
                   <th className="py-3 px-4">Item / Campaign</th>
                   <th className="py-3 px-4">Amount</th>
                   <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Proof</th>
                   <th className="py-3 px-6 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-ink-muted">
+                    <td colSpan={8} className="py-12 text-center text-ink-muted">
                       <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600 mb-2" />
                       Loading ledger entries...
                     </td>
                   </tr>
                 ) : filteredTransactions.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-ink-muted">
+                    <td colSpan={8} className="py-12 text-center text-ink-muted">
                       No transaction records found matching the filter.
                     </td>
                   </tr>
@@ -499,22 +578,22 @@ export default function SubscriptionBillingPage() {
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {tx.type === 'subscription_fee' && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[12px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             Subscription
                           </span>
                         )}
                         {tx.type === 'escrow_hold' && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[12px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                             Escrow Hold
                           </span>
                         )}
                         {tx.type === 'escrow_release' && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[12px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Escrow Release
                           </span>
                         )}
                         {tx.type === 'refund' && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[12px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                             Refund
                           </span>
                         )}
@@ -538,11 +617,24 @@ export default function SubscriptionBillingPage() {
                         {new Date(tx.created_at).toLocaleDateString()}
                       </td>
 
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {tx.proof_screenshot_url ? (
+                          <a
+                            href={resolveUploadUrl(tx.proof_screenshot_url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[12px] font-semibold transition-colors"
+                          >
+                            <ImageIcon className="w-3 h-3" />
+                            View Proof
+                          </a>
+                        ) : (
+                          <span className="text-ink-muted">—</span>
+                        )}
+                      </td>
+
                       <td className="py-3.5 px-6 text-right whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-                          <Check className="w-2.5 h-2.5" />
-                          {tx.status}
-                        </span>
+                        <PaymentStatus status={tx.status} />
                       </td>
                     </tr>
                   ))
@@ -561,12 +653,11 @@ export default function SubscriptionBillingPage() {
             setCheckoutModalOpen(false);
             setSelectedPlanToUpgrade(null);
           }}
-          onSuccess={handleCheckoutSuccess}
-          itemTitle={`Upgrade to ${selectedPlanToUpgrade.name} Tier`}
-          itemDescription={`Unlocks up to ${selectedPlanToUpgrade.max_active_campaigns} concurrent campaigns`}
+          onSuccess={loadData}
+          accounts={accounts}
+          itemTitle={`${selectedPlanToUpgrade.name}: 30 days`}
+          itemDescription={`Business registration with up to ${selectedPlanToUpgrade.max_active_campaigns} active campaigns`}
           amount={selectedPlanToUpgrade.price_monthly}
-          type="subscription_fee"
-          planId={selectedPlanToUpgrade.id}
         />
       )}
     </div>

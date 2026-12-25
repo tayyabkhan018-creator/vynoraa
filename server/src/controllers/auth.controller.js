@@ -1,24 +1,74 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { getPool } = require('../config/db');
 const { setAuthCookie, clearAuthCookie } = require('../middleware/auth');
+const { getActiveSubscription } = require('../utils/subscription');
+const { passwordProblem } = require('../utils/password');
+const google = require('../utils/google');
 
-// Register a new user (Business or Influencer)
+const GOOGLE_FAILED_MESSAGE = 'Google could not confirm this sign in. Please try again.';
+
+// For businesses: has the monthly registration fee been paid? (null for other roles)
+async function subscriptionActive(pool, user) {
+  if (user.role !== 'business') return null;
+  return Boolean(await getActiveSubscription(pool, user.id));
+}
+
+// Set the session cookie and reply with the user and their role profile
+async function sendSignedIn(res, pool, user) {
+  let profile = null;
+  if (user.role === 'business') {
+    const [biz] = await pool.query('SELECT id, company_name, contact_person, city, category, logo_url FROM business_profiles WHERE user_id = ?', [user.id]);
+    if (biz.length > 0) profile = biz[0];
+  } else if (user.role === 'influencer') {
+    const [inf] = await pool.query('SELECT id, full_name, username, city, niche, avatar_url, is_verified FROM influencer_profiles WHERE user_id = ?', [user.id]);
+    if (inf.length > 0) profile = inf[0];
+  }
+  const subscription = await subscriptionActive(pool, user);
+
+  setAuthCookie(res, { id: user.id, role: user.role, email: user.email });
+
+  return res.status(200).json({
+    status: 'success',
+    message: 'Login successful.',
+    data: {
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        profile,
+        subscription_active: subscription,
+      },
+    },
+  });
+}
+
+// Register a new user (Business or Influencer).
+// Send either an email and password, or a google_credential in place of both.
 async function register(req, res) {
-  const { email, password, role, ...profileData } = req.body;
+  const { email, password, google_credential: googleCredential, role, ...profileData } = req.body;
 
   // 1. Basic validation
-  if (!email || !password || !role) {
-    return res.status(400).json({ status: 'error', message: 'Email, password, and role are required.' });
-  }
-
-  const cleanEmail = email.trim().toLowerCase();
   if (!['business', 'influencer'].includes(role)) {
     return res.status(400).json({ status: 'error', message: 'Invalid role. Public registration allows business or influencer only.' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ status: 'error', message: 'Password must be at least 6 characters long.' });
+  let googleAccount = null;
+  if (googleCredential) {
+    googleAccount = await google.verifyGoogleCredential(googleCredential);
+    if (!googleAccount) {
+      return res.status(401).json({ status: 'error', message: GOOGLE_FAILED_MESSAGE });
+    }
+  } else {
+    if (typeof email !== 'string' || !email.trim() || !password) {
+      return res.status(400).json({ status: 'error', message: 'Email, password, and role are required.' });
+    }
+    const problem = passwordProblem(password, role);
+    if (problem) {
+      return res.status(400).json({ status: 'error', message: problem });
+    }
   }
+  const cleanEmail = googleAccount ? googleAccount.email : email.trim().toLowerCase();
 
   const pool = getPool();
   const connection = await pool.getConnection();
@@ -33,8 +83,8 @@ async function register(req, res) {
       return res.status(409).json({ status: 'error', message: 'An account with this email already exists.' });
     }
 
-    // 3. Hash password
-    const passwordHash = await bcrypt.hash(password, 10);
+    // 3. Hash password. Google accounts get a random one nobody knows; "Forgot password" can replace it.
+    const passwordHash = await bcrypt.hash(googleAccount ? crypto.randomBytes(32).toString('hex') : password, 10);
 
     // 4. Insert user
     const [userResult] = await connection.query(
@@ -42,6 +92,9 @@ async function register(req, res) {
       [cleanEmail, passwordHash, role, 'active']
     );
     const userId = userResult.insertId;
+    if (googleAccount) {
+      await connection.query('UPDATE users SET google_sub = ? WHERE id = ?', [googleAccount.sub, userId]);
+    }
 
     // 5. Insert role-specific profile
     let profile = null;
@@ -110,6 +163,7 @@ async function register(req, res) {
           email: cleanEmail,
           role,
           profile,
+          subscription_active: role === 'business' ? false : null,
         },
       },
     });
@@ -126,7 +180,7 @@ async function register(req, res) {
 async function login(req, res) {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return res.status(400).json({ status: 'error', message: 'Email and password are required.' });
   }
 
@@ -152,34 +206,69 @@ async function login(req, res) {
       return res.status(401).json({ status: 'error', message: 'Invalid email or password.' });
     }
 
-    // Load role profile
-    let profile = null;
-    if (user.role === 'business') {
-      const [biz] = await pool.query('SELECT id, company_name, contact_person, city, category, logo_url FROM business_profiles WHERE user_id = ?', [user.id]);
-      if (biz.length > 0) profile = biz[0];
-    } else if (user.role === 'influencer') {
-      const [inf] = await pool.query('SELECT id, full_name, username, city, niche, avatar_url, is_verified FROM influencer_profiles WHERE user_id = ?', [user.id]);
-      if (inf.length > 0) profile = inf[0];
-    }
-
-    // Set HttpOnly cookie
-    setAuthCookie(res, { id: user.id, role: user.role, email: user.email });
-
-    return res.status(200).json({
-      status: 'success',
-      message: 'Login successful.',
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          profile,
-        },
-      },
-    });
+    return await sendSignedIn(res, pool, user);
   } catch (error) {
     console.error('[Auth Controller] Login error:', error);
     return res.status(500).json({ status: 'error', message: 'Login failed due to server error.' });
+  }
+}
+
+// The Google client ID is public. The sign in page needs it to draw the button.
+function getGoogleConfig(req, res) {
+  return res.status(200).json({ status: 'success', data: { client_id: google.getGoogleClientId() } });
+}
+
+// Sign in with Google.
+// Replies with the user, or with what the page must ask for next: 'password' or 'profile'.
+async function googleSignIn(req, res) {
+  const { credential, password } = req.body;
+
+  try {
+    const account = await google.verifyGoogleCredential(credential);
+    if (!account) {
+      return res.status(401).json({ status: 'error', message: GOOGLE_FAILED_MESSAGE });
+    }
+
+    const pool = getPool();
+    const [users] = await pool.query(
+      'SELECT id, email, password_hash, role, status, google_sub FROM users WHERE google_sub = ? OR email = ?',
+      [account.sub, account.email]
+    );
+    const linkedUser = users.find((candidate) => candidate.google_sub === account.sub);
+    const user = linkedUser || users[0];
+
+    if (!user) {
+      return res.status(200).json({
+        status: 'success',
+        data: { next: 'profile', email: account.email, name: account.name },
+      });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ status: 'error', message: 'Your account has been suspended. Please contact platform administration.' });
+    }
+    if (user.role === 'admin') {
+      return res.status(403).json({ status: 'error', message: 'Admin accounts sign in with an email and password.' });
+    }
+
+    if (!linkedUser) {
+      if (user.google_sub) {
+        return res.status(409).json({ status: 'error', message: 'This email is already connected to a different Google account.' });
+      }
+      // Sign up does not verify emails, so someone else may have registered this address.
+      // Asking for the password once stops them sharing the account with its real owner.
+      if (!password) {
+        return res.status(200).json({ status: 'success', data: { next: 'password', email: account.email } });
+      }
+      if (typeof password !== 'string' || !(await bcrypt.compare(password, user.password_hash))) {
+        return res.status(401).json({ status: 'error', message: 'Invalid email or password.' });
+      }
+      await pool.query('UPDATE users SET google_sub = ? WHERE id = ?', [account.sub, user.id]);
+    }
+
+    return await sendSignedIn(res, pool, user);
+  } catch (error) {
+    console.error('[Auth Controller] Google sign in error:', error);
+    return res.status(500).json({ status: 'error', message: 'Google sign in failed due to server error.' });
   }
 }
 
@@ -224,6 +313,7 @@ async function getMe(req, res) {
         user: {
           ...user,
           profile,
+          subscription_active: await subscriptionActive(pool, user),
         },
       },
     });
@@ -241,8 +331,9 @@ async function updatePassword(req, res) {
     return res.status(400).json({ status: 'error', message: 'Current password and new password are required.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ status: 'error', message: 'New password must be at least 6 characters long.' });
+  const problem = passwordProblem(newPassword, req.user.role);
+  if (problem) {
+    return res.status(400).json({ status: 'error', message: problem });
   }
 
   const pool = getPool();
@@ -270,6 +361,8 @@ async function updatePassword(req, res) {
 module.exports = {
   register,
   login,
+  getGoogleConfig,
+  googleSignIn,
   logout,
   getMe,
   updatePassword,

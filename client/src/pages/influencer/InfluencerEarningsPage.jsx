@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react';
+import DemoPaymentNotice from '../../components/common/DemoPaymentNotice';
+import PaymentStatus from '../../components/common/PaymentStatus';
+import PendingPayouts from './PendingPayouts';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import {
@@ -9,10 +12,8 @@ import {
   AlertTriangle,
   RefreshCw,
   LogOut,
-  Smartphone,
   CreditCard,
   Building,
-  Check,
   Receipt,
   ArrowRight,
   ExternalLink,
@@ -25,13 +26,9 @@ export default function InfluencerEarningsPage() {
 
   const [escrowSummary, setEscrowSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [paymentsAreReal, setPaymentsAreReal] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Payout method settings
-  const [payoutMethod, setPayoutMethod] = useState('JazzCash');
-  const [payoutAccount, setPayoutAccount] = useState('03129876543');
-  const [payoutSaved, setPayoutSaved] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -42,10 +39,13 @@ export default function InfluencerEarningsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [escrowRes, ledgerRes] = await Promise.all([
+      const [escrowRes, ledgerRes, accountsRes] = await Promise.all([
         api.get('/payments/escrow/summary'),
         api.get('/payments/history'),
+        api.get('/payments/accounts'),
       ]);
+
+      setPaymentsAreReal(accountsRes.data.payments_are_real);
 
       if (escrowRes.status === 'success') {
         setEscrowSummary(escrowRes.data || null);
@@ -64,22 +64,16 @@ export default function InfluencerEarningsPage() {
     loadData();
   }, []);
 
-  const handleSavePayoutMethod = (e) => {
-    e.preventDefault();
-    setPayoutSaved(true);
-    setTimeout(() => setPayoutSaved(false), 3000);
-  };
-
   return (
     <div className="min-h-screen bg-surface-ground">
       {/* Top Navbar */}
-      <nav className="bg-surface-panel border-b border-surface-border sticky top-0 z-30 px-6 py-3.5 shadow-sm">
+      <nav className="bg-street-sky sticky top-0 z-30 px-6 py-3.5">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2">
               <img src="/logo.svg" alt="VYNORA" className="h-8 w-auto" />
             </Link>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="hidden sm:inline-flex whitespace-nowrap text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
               Creator Earnings & Payouts
             </span>
           </div>
@@ -141,6 +135,9 @@ export default function InfluencerEarningsPage() {
           </button>
         </div>
 
+        {!paymentsAreReal && <DemoPaymentNotice />}
+        <PendingPayouts transactions={transactions} onSaved={loadData} />
+
         {error && (
           <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -172,7 +169,7 @@ export default function InfluencerEarningsPage() {
                 </span>
               </div>
               <p className="mt-2 text-xs text-ink-muted">
-                Payouts settled directly upon deliverable approval by business partners.
+                Money sent to you for approved work.
               </p>
             </div>
 
@@ -199,7 +196,7 @@ export default function InfluencerEarningsPage() {
                 </span>
               </div>
               <p className="mt-2 text-xs text-ink-muted">
-                Brand deposit locked in platform escrow, guaranteed upon submission & approval.
+                Deposits we hold until the business approves your work.
               </p>
             </div>
 
@@ -240,69 +237,6 @@ export default function InfluencerEarningsPage() {
                 Edit Rate &rarr;
               </Link>
             </div>
-          </div>
-        </div>
-
-        {/* Payout Channel Configuration Card */}
-        <div className="bg-surface-panel border border-surface-border rounded-xl p-6 shadow-sm">
-          <div className="max-w-2xl">
-            <h2 className="text-base font-bold text-ink-primary">
-              Simulated Pakistani Payout Account
-            </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Set your preferred mobile wallet or bank account for receiving sponsorship disbursements.
-            </p>
-
-            <form onSubmit={handleSavePayoutMethod} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-ink-primary mb-1">
-                    Payout Provider
-                  </label>
-                  <select
-                    value={payoutMethod}
-                    onChange={(e) => setPayoutMethod(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-surface-subtle border border-surface-border rounded-lg text-ink-primary focus:outline-none focus:ring-1 focus:ring-brand-500"
-                  >
-                    <option value="JazzCash">JazzCash Mobile Wallet</option>
-                    <option value="EasyPaisa">EasyPaisa Mobile Account</option>
-                    <option value="Bank Transfer">Direct Bank Transfer / Raast</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-ink-primary mb-1">
-                    Account / Mobile Number
-                  </label>
-                  <div className="relative">
-                    <Smartphone className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={payoutAccount}
-                      onChange={(e) => setPayoutAccount(e.target.value)}
-                      placeholder="03129876543"
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-surface-subtle border border-surface-border rounded-lg text-ink-primary font-mono focus:outline-none focus:ring-1 focus:ring-brand-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                {payoutSaved && (
-                  <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
-                    <Check className="w-4 h-4 text-emerald-600" />
-                    Payout destination updated successfully!
-                  </span>
-                )}
-                <button
-                  type="submit"
-                  className="ml-auto px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-bold transition-colors shadow-sm"
-                >
-                  Save Payout Details
-                </button>
-              </div>
-            </form>
           </div>
         </div>
 
@@ -377,10 +311,7 @@ export default function InfluencerEarningsPage() {
                       </td>
 
                       <td className="py-3.5 px-6 text-right whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">
-                          <Check className="w-2.5 h-2.5" />
-                          {tx.status}
-                        </span>
+                        <PaymentStatus status={tx.status} type={tx.type} />
                       </td>
                     </tr>
                   ))
